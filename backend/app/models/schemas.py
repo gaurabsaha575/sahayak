@@ -1,0 +1,87 @@
+"""Request bodies. Responses are plain dicts built by the services."""
+from typing import Any
+from pydantic import BaseModel, Field
+
+
+class ExtractRequest(BaseModel):
+    transcript: str
+    language: str = "en"
+
+
+class CorrectRequest(BaseModel):
+    fields: dict
+    correction: str
+    language: str = "en"
+
+
+class ConfirmRequest(BaseModel):
+    fields: dict
+    language: str = "en"
+    transcript: str | None = None
+    village: str | None = None
+    phone: str | None = None
+    prescription: dict[str, Any] | None = None
+
+
+class PrescriptionPreviewRequest(BaseModel):
+    transcript: str = ""
+    fields: dict[str, Any] | None = None
+    language: str = "en"
+
+
+class TranslateRequest(BaseModel):
+    text: str
+    source_lang: str = "en"
+    target_lang: str = "hi"
+
+
+class CreatePatientRequest(BaseModel):
+    name: str
+    age: int | None = None
+    category: str = "pregnant"
+    pregnancy_month: int | None = None
+    child_age_days: int | None = None
+    village: str = "Hosahalli"
+    phone: str = ""
+    bp_systolic: int | None = None
+    bp_diastolic: int | None = None
+    symptoms: list[str] = Field(default_factory=list)
+    iron_missed_weeks: int | None = None
+    vaccine_due: bool = False
+
+
+class PatientCheckinRequest(BaseModel):
+    iron_taken: bool | None = None
+    symptoms: list[str] = Field(default_factory=list)
+    note: str | None = None
+    language: str = "en"
+
+
+class LoginRequest(BaseModel):
+    role: str = "asha"  # "asha" | "supervisor" | "patient"
+    identifier: str = ""
+    pin: str = ""
+    language: str = "en"
+
+
+class AlertActionRequest(BaseModel):
+    note: str | None = None
+
+
+class SosReferralRequest(BaseModel):
+    patient_id: str | None = None
+    patient_name: str = ""
+    village: str = ""
+    reason: str = "Urgent medical referral"
+    helpline: str = "108"
+    language: str = "en"
+
+
+class SyncOperation(BaseModel):
+    id: str | None = None
+    type: str
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class SyncBatchRequest(BaseModel):
+    operations: list[SyncOperation] = Field(default_factory=list)

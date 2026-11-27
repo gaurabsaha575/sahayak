@@ -1,0 +1,411 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createSosAlert, getHealth, getPatients } from "./api/client.js";
+import { enqueueSyncOperation, flushSyncQueue, loadSyncQueue } from "./api/syncQueue.js";
+import DiagnosticsDrawer from "./components/DiagnosticsDrawer.jsx";
+import {
+  BrandLogo,
+  IconGlobe,
+  IconLanguages,
+  IconMic,
+  IconShieldAlert,
+  IconSun,
+  IconUsers,
+} from "./components/Icons.jsx";
+import SosModal from "./components/SosModal.jsx";
+import { useVoice } from "./hooks/useVoice.js";
+import { LANG_NAMES, useT } from "./i18n/translations.js";
+import Briefing from "./pages/Briefing.jsx";
+import Login from "./pages/Login.jsx";
+import PatientPortal from "./pages/PatientPortal.jsx";
+import Patients from "./pages/Patients.jsx";
+import Supervisor from "./pages/Supervisor.jsx";
+import Translator from "./pages/Translator.jsx";
+import Visit from "./pages/Visit.jsx";
+
+export default function App() {
+  const [session, setSession] = useState(null); // null => Login page
+  const [health, setHealth] = useState(null);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState("briefing");
+  const [language, setLanguage] = useState("en");
+  const [patients, setPatients] = useState([]);
+  const [activePatient, setActivePatient] = useState(null);
+  const [initialTranscript, setInitialTranscript] = useState("");
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [sosOpen, setSosOpen] = useState(false);
+  const [sosPatient, setSosPatient] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [pendingSyncCount, setPendingSyncCount] = useState(() => loadSyncQueue().length);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [toast, setToast] = useState("");
+
+  const t = useT(language);
+  const tRef = useRef(t);
+  tRef.current = t;
+  const syncingRef = useRef(false);
+  const voice = useVoice(language);
+
+  const TABS = [
+    { id: "briefing", label: t("tabBriefing"), Icon: IconSun },
+    { id: "visit", label: t("tabVisit"), Icon: IconMic },
+    { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
+    { id: "patients", label: t("tabPatients"), Icon: IconUsers },
+    { id: "supervisor", label: t("tabSupervisor"), Icon: IconShieldAlert },
+  ];
+
+  const showToast = useCallback((msg) => {
+    setToast(msg);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const syncWithBackend = useCallback(async (manual = false) => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    try {
+      const queue = loadSyncQueue();
+      if (queue.length > 0) {
+        const res = await flushSyncQueue();
+        setPendingSyncCount(0);
+        if (res.synced > 0) {
+          showToast(`${res.synced} ${tRef.current("synced")}`);
+        }
+      }
+      const [h, pts] = await Promise.all([getHealth(), getPatients().catch(() => null)]);
+      setHealth(h);
+      if (pts) setPatients(pts);
+      setError("");
+      setLastSyncedAt(new Date());
+      setRefreshTick((n) => n + 1);
+      if (manual && queue.length === 0) {
+        showToast(tRef.current("synced"));
+      }
+    } catch (e) {
+      setHealth(null);
+      setError(e.message);
+      if (manual) {
+        showToast(tRef.current("offline"));
+      }
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    syncWithBackend(false);
+    const interval = setInterval(() => syncWithBackend(false), 30000);
+    const onOnline = () => syncWithBackend(false);
+    window.addEventListener("online", onOnline);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [syncWithBackend]);
+
+  const handleDataChanged = useCallback(() => {
+    syncWithBackend(false);
+  }, [syncWithBackend]);
+
+  const handleAuthenticated = (authRes) => {
+    setSession(authRes);
+    if (authRes?.language) setLanguage(authRes.language);
+    if (authRes?.user?.role === "supervisor") setTab("supervisor");
+    else setTab("briefing");
+    syncWithBackend(false);
+  };
+
+  const handleLogout = () => {
+    voice.stop();
+    voice.stopListening();
+    setSession(null);
+    setActivePatient(null);
+  };
+
+  const handleStartVisit = (patient) => {
+    setActivePatient(patient);
+    setTab("visit");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleSendToVisit = (translatedText) => {
+    setInitialTranscript(translatedText);
+    setTab("visit");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleCall = (patient) => {
+    const phone = patient?.phone;
+    if (phone) {
+      showToast(`${t("call")}: ${patient.name} (${phone})`);
+      window.location.href = `tel:${phone.replace(/\s+/g, "")}`;
+    } else {
+      showToast(`${patient?.name || ""} — ${t("notRecorded")}`);
+    }
+  };
+
+  const handleOpenSos = (patient = null) => {
+    setSosPatient(patient);
+    setSosOpen(true);
+  };
+
+  const handleSubmitSos = async (payload) => {
+    try {
+      await createSosAlert({ ...payload, language });
+      voice.playChime("alert");
+      showToast(t("sosDispatch"));
+      syncWithBackend(false);
+    } catch {
+      const q = enqueueSyncOperation("sos_referral", { ...payload, language });
+      setPendingSyncCount(q.length);
+      showToast(t("savedOffline"));
+    }
+  };
+
+  const handleConfirmOfflineFallback = (payload) => {
+    const q = enqueueSyncOperation("confirm_visit", payload);
+    setPendingSyncCount(q.length);
+    showToast(t("savedOffline"));
+  };
+
+  const handleAlertActionOfflineFallback = (alertId) => {
+    const q = enqueueSyncOperation("alert_action", { alert_id: alertId });
+    setPendingSyncCount(q.length);
+    showToast(t("savedOffline"));
+  };
+
+  if (!session) {
+    return (
+      <Login
+        language={language}
+        onLanguageChange={setLanguage}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
+  const isPatientRole = session.user?.role === "patient";
+  const isOffline = !health;
+  const syncStatusClass = syncing ? "syncing" : isOffline || pendingSyncCount > 0 ? "offline" : "";
+  const syncStatusLabel = syncing
+    ? t("syncing")
+    : isOffline
+    ? pendingSyncCount > 0
+      ? `${t("offline")} (${pendingSyncCount})`
+      : t("offline")
+    : pendingSyncCount > 0
+    ? `${pendingSyncCount} ${t("pending")}`
+    : t("synced");
+
+  const openAlertsCount = health?.open_alerts ?? 0;
+  const lastSyncedLabel = lastSyncedAt
+    ? lastSyncedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
+    : "—";
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <div className="brand-mark">
+              <BrandLogo size={21} />
+            </div>
+            <div className="brand-text">
+              <span className="brand-title">Sahayak</span>
+              <span className="brand-sub">
+                {session.user?.name ? `${session.user.name} · ${t("brandSub")}` : t("brandSub")}
+              </span>
+            </div>
+          </div>
+
+          <div className="topbar-actions">
+            <button
+              type="button"
+              className={`sync-pill ${syncStatusClass}`}
+              onClick={() => setDiagnosticsOpen(true)}
+              aria-label={t("diagTitle")}
+            >
+              <span className="sync-dot" />
+              <span>{syncStatusLabel}</span>
+            </button>
+
+            <div className="lang-wrap" title={t("chooseLang")}>
+              <IconGlobe size={15} />
+              <select
+                className="lang-select"
+                aria-label={t("chooseLang")}
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+              >
+                {Object.entries(LANG_NAMES).map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              className="btn-sos"
+              onClick={() => handleOpenSos(isPatientRole ? session.patient : null)}
+            >
+              <IconShieldAlert size={16} />
+              <span>{t("sos")}</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={handleLogout}
+              title={t("logout")}
+            >
+              {t("logout")}
+            </button>
+          </div>
+        </div>
+
+        {!isPatientRole && (
+          <div className="desktop-nav-wrap">
+            <nav className="desktop-nav" aria-label="Primary Navigation">
+              {TABS.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`nav-tab${tab === id ? " active" : ""}`}
+                  onClick={() => setTab(id)}
+                >
+                  <Icon size={17} />
+                  <span>{label}</span>
+                  {id === "patients" && patients.length > 0 && (
+                    <span className="nav-count">{patients.length}</span>
+                  )}
+                  {id === "supervisor" && openAlertsCount > 0 && (
+                    <span className="nav-count alert">{openAlertsCount}</span>
+                  )}
+                </button>
+              ))}
+            </nav>
+          </div>
+        )}
+      </header>
+
+      <main className="workspace">
+        {isPatientRole ? (
+          <PatientPortal
+            initialPatient={session.patient}
+            ashaContact={session.asha_contact}
+            language={language}
+            voice={voice}
+            onOpenSos={handleOpenSos}
+            showToast={showToast}
+          />
+        ) : (
+          <>
+            {tab === "briefing" && (
+              <Briefing
+                language={language}
+                voice={voice}
+                onStartVisit={handleStartVisit}
+                onCall={handleCall}
+                onOpenSos={handleOpenSos}
+                refreshTick={refreshTick}
+              />
+            )}
+            {tab === "visit" && (
+              <Visit
+                language={language}
+                voice={voice}
+                activePatient={activePatient}
+                initialTranscript={initialTranscript}
+                onClearActivePatient={() => setActivePatient(null)}
+                onClearInitialTranscript={() => setInitialTranscript("")}
+                onConfirmOfflineFallback={handleConfirmOfflineFallback}
+                onVisitSaved={handleDataChanged}
+                onGoPatients={() => setTab("patients")}
+              />
+            )}
+            {tab === "translator" && (
+              <Translator
+                language={language}
+                voice={voice}
+                onSendToVisit={handleSendToVisit}
+              />
+            )}
+            {tab === "patients" && (
+              <Patients
+                language={language}
+                onStartVisit={handleStartVisit}
+                onCall={handleCall}
+                onOpenSos={handleOpenSos}
+                refreshTick={refreshTick}
+                onDataChanged={handleDataChanged}
+                showToast={showToast}
+              />
+            )}
+            {tab === "supervisor" && (
+              <Supervisor
+                language={language}
+                refreshTick={refreshTick}
+                onDataChanged={handleDataChanged}
+                onAlertActionOfflineFallback={handleAlertActionOfflineFallback}
+              />
+            )}
+          </>
+        )}
+      </main>
+
+      {!isPatientRole && (
+        <nav className="bottom-nav" aria-label="Mobile Navigation">
+          {TABS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`bottom-nav-btn${tab === id ? " active" : ""}`}
+              onClick={() => setTab(id)}
+            >
+              <Icon size={19} />
+              <span>{label}</span>
+              {id === "supervisor" && openAlertsCount > 0 && (
+                <span className="bottom-badge">{openAlertsCount}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      <DiagnosticsDrawer
+        open={diagnosticsOpen}
+        onClose={() => setDiagnosticsOpen(false)}
+        language={language}
+        health={health}
+        error={error}
+        pendingSyncCount={pendingSyncCount}
+        syncing={syncing}
+        lastSyncedLabel={lastSyncedLabel}
+        onSyncNow={() => syncWithBackend(true)}
+      />
+
+      <SosModal
+        open={sosOpen}
+        onClose={() => setSosOpen(false)}
+        language={language}
+        patients={patients}
+        initialPatient={sosPatient}
+        onSubmitSos={handleSubmitSos}
+      />
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}

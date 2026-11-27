@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useState } from "react";
+import { deletePatient, getPatients } from "../api/client.js";
+import AddPatientModal from "../components/AddPatientModal.jsx";
+import { IconSearch } from "../components/Icons.jsx";
+import PatientCard from "../components/PatientCard.jsx";
+import PatientDetail from "../components/PatientDetail.jsx";
+import { useT } from "../i18n/translations.js";
+
+export default function Patients({
+  language = "en",
+  onStartVisit,
+  onCall,
+  onOpenSos,
+  refreshTick,
+  onDataChanged,
+  showToast,
+}) {
+  const t = useT(language);
+  const [list, setList] = useState(null);
+  const [err, setErr] = useState("");
+  const [query, setQuery] = useState("");
+  const [triageFilter, setTriageFilter] = useState("all");
+  const [catFilter, setCatFilter] = useState("all");
+  const [selectedId, setSelectedId] = useState(null);
+  const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+
+  const load = () => {
+    setErr("");
+    getPatients()
+      .then((data) => {
+        setList(data);
+        if (data.length) {
+          setSelectedId((prev) => (data.some((p) => p.id === prev) ? prev : data[0].id));
+        } else {
+          setSelectedId(null);
+        }
+      })
+      .catch((e) => setErr(e.message));
+  };
+
+  useEffect(() => {
+    load();
+  }, [refreshTick]);
+
+  const filtered = useMemo(() => {
+    if (!list) return [];
+    const q = query.trim().toLowerCase();
+    return list.filter((p) => {
+      if (triageFilter !== "all" && p.risk?.level !== triageFilter) return false;
+      if (catFilter !== "all" && p.category !== catFilter) return false;
+      if (q && !`${p.name} ${p.village}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [list, query, triageFilter, catFilter]);
+
+  const selectedPatient = useMemo(
+    () => filtered.find((p) => p.id === selectedId) || filtered[0] || null,
+    [filtered, selectedId]
+  );
+
+  const handleDelete = async (pid) => {
+    try {
+      await deletePatient(pid);
+      setMobileDetailOpen(false);
+      load();
+      onDataChanged?.();
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  if (err) {
+    return (
+      <div className="alert-banner error">
+        <span>{err}</span>
+      </div>
+    );
+  }
+
+  if (!list) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="skeleton" />
+        <div className="skeleton" />
+        <div className="skeleton" />
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">{t("patientRegistry")} ({list.length})</h1>
+          <p className="page-subtitle">{t("registrySubtitle")}</p>
+        </div>
+        <button type="button" className="btn" onClick={() => setAddOpen(true)}>
+          + {t("addPatientBtn")}
+        </button>
+      </div>
+
+      <div className="master-detail">
+        <div className={mobileDetailOpen ? "hide-on-mobile-when-detail" : ""}>
+          <div className="filter-bar">
+            <div className="search-box">
+              <IconSearch size={16} />
+              <input
+                className="search-input"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t("searchPlaceholder")}
+                aria-label={t("searchPlaceholder")}
+              />
+            </div>
+
+            <div className="chip-row">
+              {[
+                ["all", t("allRisk")],
+                ["red", t("filterRed")],
+                ["amber", t("filterAmber")],
+                ["green", t("filterRoutine")],
+              ].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  className={`filter-chip${triageFilter === val ? " active" : ""}`}
+                  onClick={() => setTriageFilter(val)}
+                >
+                  {label}
+                </button>
+              ))}
+              <span className="muted" style={{ margin: "0 2px" }}>|</span>
+              {[
+                ["all", t("allGroups")],
+                ["pregnant", t("catPregnant")],
+                ["infant", t("catInfant")],
+                ["elderly", t("catElderly")],
+              ].map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  className={`filter-chip${catFilter === val ? " active" : ""}`}
+                  onClick={() => setCatFilter(val)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="empty-state">
+              <p style={{ margin: 0, fontWeight: 600 }}>{t("noPatientsMatch")}</p>
+            </div>
+          ) : (
+            <div className="patient-list">
+              {filtered.map((p) => (
+                <PatientCard
+                  key={p.id}
+                  patient={p}
+                  language={language}
+                  selected={selectedPatient?.id === p.id}
+                  showNextVisit
+                  onSelect={(pt) => {
+                    setSelectedId(pt.id);
+                    setMobileDetailOpen(true);
+                  }}
+                  onCall={onCall}
+                  onStartVisit={onStartVisit}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className={`detail-pane ${mobileDetailOpen ? "" : "hide-on-mobile-when-list"}`}>
+          <PatientDetail
+            patient={selectedPatient}
+            language={language}
+            onBack={() => setMobileDetailOpen(false)}
+            onStartVisit={onStartVisit}
+            onCall={onCall}
+            onOpenSos={onOpenSos}
+            onDelete={handleDelete}
+          />
+        </div>
+      </div>
+
+      <AddPatientModal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        language={language}
+        onCreated={(created) => {
+          setSelectedId(created.id);
+          load();
+          onDataChanged?.();
+          showToast?.(`${created.name}`);
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,41 @@
+import { syncBatch } from "./client.js";
+
+const QUEUE_KEY = "sahayak_sync_queue_v1";
+
+export function loadSyncQueue() {
+  try {
+    const raw = localStorage.getItem(QUEUE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSyncQueue(items) {
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage quota errors cleanly.
+  }
+}
+
+export function enqueueSyncOperation(type, payload) {
+  const queue = loadSyncQueue();
+  const op = {
+    id: `op_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    type,
+    payload,
+    queuedAt: new Date().toISOString(),
+  };
+  queue.push(op);
+  saveSyncQueue(queue);
+  return queue;
+}
+
+export async function flushSyncQueue() {
+  const queue = loadSyncQueue();
+  if (!queue.length) return { synced: 0, remaining: 0 };
+  const res = await syncBatch(queue);
+  saveSyncQueue([]);
+  return { synced: res.synced || queue.length, remaining: 0, serverTime: res.server_time };
+}

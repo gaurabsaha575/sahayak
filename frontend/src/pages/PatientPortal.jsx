@@ -1,0 +1,310 @@
+import { useEffect, useState } from "react";
+import { checkinPatient, getPatient, previewPrescription, translateText } from "../api/client.js";
+import {
+  IconCheck,
+  IconMic,
+  IconPhone,
+  IconShieldAlert,
+  IconStop,
+  IconVolume,
+} from "../components/Icons.jsx";
+import PrescriptionCard from "../components/PrescriptionCard.jsx";
+import RiskBadge from "../components/RiskBadge.jsx";
+import { useT } from "../i18n/translations.js";
+
+const CHECKIN_SYMPTOMS = ["high_bp", "swelling", "headache", "fever", "bleeding", "reduced_movement"];
+
+export default function PatientPortal({
+  initialPatient,
+  ashaContact,
+  language,
+  voice,
+  onOpenSos,
+  showToast,
+}) {
+  const t = useT(language);
+  const [patient, setPatient] = useState(initialPatient);
+  const [rx, setRx] = useState(initialPatient?.last_prescription || null);
+  const [guidance, setGuidance] = useState("");
+  const [selectedSym, setSelectedSym] = useState([]);
+  const [ironStatus, setIronStatus] = useState(null); // true | false | null
+  const [voiceNote, setVoiceNote] = useState("");
+  const [translatedNote, setTranslatedNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!initialPatient?.id) return;
+    getPatient(initialPatient.id)
+      .then((p) => {
+        setPatient(p);
+        if (p.last_prescription) setRx(p.last_prescription);
+      })
+      .catch(() => {});
+  }, [initialPatient?.id]);
+
+  useEffect(() => {
+    if (!patient) return;
+    previewPrescription({ fields: patient, language })
+      .then((d) => setRx(d.prescription))
+      .catch(() => {});
+  }, [patient?.id, patient?.risk?.level, language]);
+
+  if (!patient) return null;
+
+  const level = patient.risk?.level || "green";
+  const milestonePct =
+    patient.category === "pregnant" && patient.pregnancy_month
+      ? Math.min(100, Math.round((patient.pregnancy_month / 9) * 100))
+      : patient.category === "infant"
+      ? (patient.vaccine_due ? 60 : 100)
+      : 80;
+
+  const readStatusAloud = () => {
+    const statusText = guidance || rx?.spoken_summary || `${patient.name}. ${t("nextVisit")}: ${patient.next_visit}.`;
+    voice.speak(statusText, { lang: language, fallbackText: statusText });
+  };
+
+  const handleIronCheckin = async (taken) => {
+    setIronStatus(taken);
+    setBusy(true);
+    try {
+      const res = await checkinPatient(patient.id, { iron_taken: taken, language });
+      setPatient(res.patient);
+      setRx(res.prescription);
+      setGuidance(res.guidance);
+      voice.playChime("ok");
+      showToast?.(taken ? t("portalTookToday") : t("portalMissedToday"));
+    } catch {
+      showToast?.(taken ? t("portalTookToday") : t("portalMissedToday"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleSymptom = (code) => {
+    setSelectedSym((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
+  };
+
+  const submitSymptoms = async () => {
+    if (!selectedSym.length) return;
+    setBusy(true);
+    try {
+      const res = await checkinPatient(patient.id, {
+        symptoms: selectedSym,
+        note: voiceNote || undefined,
+        language,
+      });
+      setPatient(res.patient);
+      setRx(res.prescription);
+      setGuidance(res.guidance);
+      setSelectedSym([]);
+      voice.playChime(res.patient.risk?.level === "red" ? "alert" : "ok");
+      voice.speak(res.guidance, { lang: language, fallbackText: res.guidance });
+      showToast?.(t("portalSendSym"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendMessageToAsha = async () => {
+    if (!voiceNote.trim()) return;
+    try {
+      const tr = await translateText(voiceNote, language, "en");
+      setTranslatedNote(tr.translated);
+      showToast?.("Message ready for ASHA worker");
+    } catch {
+      setTranslatedNote(voiceNote);
+    }
+  };
+
+  return (
+    <div>
+      {/* Patient Hero Status Studio */}
+      <section className="briefing-studio" style={{ marginBottom: 20 }}>
+        <div className="briefing-studio-head">
+          <div>
+            <div className="briefing-kicker">
+              {t("portalWelcome")}, {patient.name} · {patient.village}
+            </div>
+            <h1 style={{ margin: "4px 0 0", fontSize: "1.45rem", color: "#fff" }}>
+              {t("portalMyStatus")}
+            </h1>
+          </div>
+          <RiskBadge level={level} language={language} />
+        </div>
+
+        <p className="briefing-text-hero">
+          {guidance || rx?.referral || `${t("nextScheduled")}: ${patient.next_visit}`}
+        </p>
+
+        <div className="briefing-player-bar">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className={`audio-btn${voice.speaking ? " playing" : ""}`}
+              onClick={() => (voice.speaking ? voice.stop() : readStatusAloud())}
+            >
+              {voice.speaking ? <IconStop size={14} /> : <IconVolume size={17} />}
+              {voice.speaking ? t("stopAudio") : t("portalReadSummary")}
+            </button>
+
+            <a
+              className="btn btn-secondary btn-sm"
+              href={`tel:${(ashaContact?.phone || "+919845010001").replace(/\s+/g, "")}`}
+            >
+              <IconPhone size={14} /> {t("portalCallAsha")}
+            </a>
+
+            <button
+              type="button"
+              className="btn-sos"
+              style={{ height: 34, padding: "0 12px" }}
+              onClick={() => onOpenSos?.(patient)}
+            >
+              <IconShieldAlert size={15} /> {t("portalEmergency")}
+            </button>
+          </div>
+
+          <div style={{ fontSize: "0.82rem", color: "#d7f5ee" }}>
+            {t("nextVisit")}: <strong>{patient.next_visit}</strong>
+            {patient.bp_systolic && patient.bp_diastolic && (
+              <> · BP <strong>{patient.bp_systolic}/{patient.bp_diastolic}</strong></>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="visit-grid">
+        {/* Left Column: Daily Adherence + Symptom Check-in + Voice Message */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {/* Daily Iron & Calcium Check-in */}
+          <section className="card">
+            <div className="section-heading">
+              <h2>{t("portalIronCard")}</h2>
+              {patient.adherence_streak > 0 && (
+                <span className="summary-chip green" style={{ background: "var(--green-bg)", color: "var(--green-text)" }}>
+                  {patient.adherence_streak} {t("portalStreak")}
+                </span>
+              )}
+            </div>
+            <p className="muted small" style={{ marginTop: 0 }}>{t("portalIronQ")}</p>
+            <div className="quick-actions" style={{ flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={`btn ${ironStatus === true ? "" : "btn-secondary"}`}
+                onClick={() => handleIronCheckin(true)}
+                disabled={busy}
+              >
+                <IconCheck size={16} /> {t("portalTookToday")}
+              </button>
+              <button
+                type="button"
+                className={`btn ${ironStatus === false ? "btn-danger" : "btn-secondary"}`}
+                onClick={() => handleIronCheckin(false)}
+                disabled={busy}
+              >
+                {t("portalMissedToday")}
+              </button>
+            </div>
+          </section>
+
+          {/* One-Tap Symptom Report */}
+          <section className="card">
+            <h2 style={{ margin: "0 0 10px", fontSize: "1.05rem" }}>{t("portalReportSym")}</h2>
+            <div className="chip-row" style={{ marginBottom: 12 }}>
+              {CHECKIN_SYMPTOMS.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  className={`filter-chip${selectedSym.includes(code) ? " active" : ""}`}
+                  onClick={() => toggleSymptom(code)}
+                >
+                  {t(`sym_${code}`)}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn-accent"
+              disabled={!selectedSym.length || busy}
+              onClick={submitSymptoms}
+            >
+              {t("portalSendSym")}
+            </button>
+          </section>
+
+          {/* Milestones Progress */}
+          <section className="card">
+            <div className="section-heading">
+              <h2>{t("portalMilestones")}</h2>
+              <strong>{milestonePct}%</strong>
+            </div>
+            <div className="mic-meter-wrap" style={{ height: 10 }}>
+              <div
+                className="mic-meter-fill"
+                style={{ width: `${milestonePct}%`, background: "var(--teal)" }}
+              />
+            </div>
+            <p className="small muted" style={{ margin: "8px 0 0" }}>
+              {patient.category === "pregnant" && patient.pregnancy_month
+                ? `${t("catPregnant")} · ${patient.pregnancy_month}/9`
+                : patient.vaccine_due
+                ? t("vaccineDue")
+                : t("upToDate")}
+            </p>
+          </section>
+
+          {/* Voice Note / Translator to ASHA */}
+          <section className="card">
+            <div className="section-heading">
+              <h2>{t("portalAskAsha")}</h2>
+              <button
+                type="button"
+                className={`mic-btn${voice.listening ? " recording" : ""}`}
+                style={{ padding: "7px 14px", fontSize: "0.82rem" }}
+                onClick={() =>
+                  voice.listen({
+                    lang: language,
+                    continuous: false,
+                    onFinal: (txt) => setVoiceNote(txt),
+                  })
+                }
+              >
+                {voice.listening ? <IconStop size={14} /> : <IconMic size={15} />}
+                {voice.listening ? t("stopAudio") : t("speakBtn")}
+              </button>
+            </div>
+            <textarea
+              className="textarea-clinical"
+              style={{ minHeight: 74 }}
+              value={voiceNote}
+              onChange={(e) => setVoiceNote(e.target.value)}
+              placeholder={t("hearing")}
+            />
+            <div className="quick-actions" style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={sendMessageToAsha}
+                disabled={!voiceNote.trim()}
+              >
+                {t("translateToAsha")}
+              </button>
+            </div>
+            {translatedNote && (
+              <div className="readback-box" style={{ marginBottom: 0 }}>
+                <div className="vital-label">ASHA (EN)</div>
+                <div style={{ fontWeight: 600, marginTop: 2 }}>{translatedNote}</div>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Right Column: Patient's Care Plan & Rx */}
+        <div className="detail-pane">
+          <PrescriptionCard prescription={rx} voice={voice} language={language} />
+        </div>
+      </div>
+    </div>
+  );
+}
