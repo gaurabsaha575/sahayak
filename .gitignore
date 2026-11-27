@@ -1,16 +1,11 @@
-# Python
 .venv/
 venv/
 __pycache__/
 *.pyc
 .pytest_cache/
 backend/app/data/state.json
-
-# Node
 node_modules/
 dist/
-
-# Env and OS
 .env
 .DS_Store
 .idea/
