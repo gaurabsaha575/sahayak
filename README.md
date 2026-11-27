@@ -68,14 +68,6 @@ docs/       Notes and screenshots
 
 API docs are available at http://localhost:8000/docs when the backend is running.
 
-## Configuration
-
-Copy `.env.example` to `.env` to enable an AI model:
-
-```
-AI_API_KEY=
-AI_PROVIDER=anthropic
-```
 
 Leave it empty to use the rule-based engine.
 
