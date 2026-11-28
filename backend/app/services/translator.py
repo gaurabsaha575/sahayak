@@ -276,3 +276,62 @@ def translate_text(text: str, source_lang: str, target_lang: str) -> dict:
         "mode": "verbatim",
         "english_gloss": clean,
     }
+
+
+def _chunk_tts_text(text: str, limit: int = 180) -> list[str]:
+    """Split text into <= limit char chunks on sentence or word boundaries."""
+    clean = " ".join((text or "").split())
+    if not clean:
+        return []
+    if len(clean) <= limit:
+        return [clean]
+    chunks: list[str] = []
+    cur = ""
+    for word in clean.split(" "):
+        if len(cur) + len(word) + 1 <= limit:
+            cur = f"{cur} {word}".strip()
+        else:
+            if cur:
+                chunks.append(cur)
+            cur = word[:limit]
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+
+def synthesize_tts(text: str, lang: str = "en") -> bytes | None:
+    """Fetch natural female Indian TTS MP3 audio for en-IN, hi, kn, ta, te."""
+    tl_map = {
+        "en": "en-IN",
+        "hi": "hi",
+        "kn": "kn",
+        "ta": "ta",
+        "te": "te",
+    }
+    tl = tl_map.get(lang, "en-IN")
+    chunks = _chunk_tts_text(text, 180)
+    if not chunks:
+        return None
+
+    audio_parts: list[bytes] = []
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+    }
+    for chunk in chunks:
+        q = urllib.parse.quote(chunk)
+        part_bytes = None
+        for client in ("tw-ob", "gtx"):
+            url = f"https://translate.googleapis.com/translate_tts?ie=UTF-8&client={client}&tl={tl}&q={q}"
+            try:
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=4.0) as resp:
+                    data = resp.read()
+                if data and len(data) > 100:
+                    part_bytes = data
+                    break
+            except Exception:
+                continue
+        if not part_bytes:
+            return None
+        audio_parts.append(part_bytes)
+    return b"".join(audio_parts)

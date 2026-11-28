@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { browserTranslate, fetchTtsAudio } from "../api/client.js";
 
 export const LOCALE = {
   en: "en-IN",
@@ -100,6 +101,8 @@ export function useVoice(defaultLanguage = "en") {
   const speakSessionRef = useRef(0);
   const timerRef = useRef(null);
   const resumeTimerRef = useRef(null);
+  const audioRef = useRef(null);
+  const audioUrlRef = useRef(null);
   const audioStreamRef = useRef(null);
   const audioCtxRef = useRef(null);
   const rafRef = useRef(null);
@@ -136,6 +139,19 @@ export function useVoice(defaultLanguage = "en") {
     speakSessionRef.current += 1;
     if (timerRef.current) clearTimeout(timerRef.current);
     if (resumeTimerRef.current) clearInterval(resumeTimerRef.current);
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      } catch {
+        // Ignore audio stop errors
+      }
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
     window.speechSynthesis?.cancel();
     setSpeaking(false);
     setActiveSentenceIdx(-1);
@@ -196,110 +212,170 @@ export function useVoice(defaultLanguage = "en") {
   );
 
   const speak = useCallback(
-    (text, opts = {}) => {
+    async (text, opts = {}) => {
       const synth = window.speechSynthesis;
-      if (!text || !synth) {
+      if (!text) return;
+
+      const targetLang = opts.lang || defaultLanguage;
+      const customRate = opts.rate ?? rate;
+
+      setVoiceNotice("");
+      setVoiceError("");
+      stop();
+      const sessionId = speakSessionRef.current;
+      setSpeaking(true);
+
+      // If caller passed pure ASCII English text while a regional language is selected,
+      // translate it to the selected language first so it never speaks English unexpectedly.
+      let spokenText = text;
+      if (
+        targetLang !== "en" &&
+        /^[\x00-\x7F]+$/.test(text) &&
+        text.trim().split(/\s+/).length >= 2
+      ) {
+        const translated = await browserTranslate(text, "en", targetLang);
+        if (speakSessionRef.current !== sessionId) return;
+        if (translated) spokenText = translated;
+      }
+
+      // Tier 1: Cloud Indian Female TTS MP3 via /api/translator/tts
+      // Guarantees natural Indian female accent in Hindi, Kannada, Tamil, Telugu, and Indian English
+      // even on devices without regional OS voice packs installed.
+      const ttsUrl = await fetchTtsAudio(spokenText, targetLang);
+      if (speakSessionRef.current !== sessionId) {
+        if (ttsUrl) URL.revokeObjectURL(ttsUrl);
+        return;
+      }
+
+      if (ttsUrl) {
+        try {
+          audioUrlRef.current = ttsUrl;
+          const audio = new Audio(ttsUrl);
+          audioRef.current = audio;
+          audio.playbackRate = Math.max(0.8, Math.min(1.3, customRate));
+          audio.onended = () => {
+            if (speakSessionRef.current === sessionId) {
+              setSpeaking(false);
+              setActiveSentenceIdx(-1);
+            }
+            if (audioUrlRef.current === ttsUrl) {
+              URL.revokeObjectURL(ttsUrl);
+              audioUrlRef.current = null;
+            }
+          };
+          audio.onerror = () => {
+            if (audioUrlRef.current === ttsUrl) {
+              URL.revokeObjectURL(ttsUrl);
+              audioUrlRef.current = null;
+            }
+            // Fall through to browser speechSynthesis if audio element fails
+            if (speakSessionRef.current === sessionId && synth) {
+              runBrowserSpeech(spokenText, targetLang, customRate, sessionId, synth);
+            } else {
+              setSpeaking(false);
+              setActiveSentenceIdx(-1);
+            }
+          };
+          setActiveSentenceIdx(0);
+          await audio.play();
+          return;
+        } catch {
+          if (audioUrlRef.current === ttsUrl) {
+            URL.revokeObjectURL(ttsUrl);
+            audioUrlRef.current = null;
+          }
+          // Fall through to browser speechSynthesis (e.g. autoplay policy)
+        }
+      }
+
+      if (!synth) {
+        setSpeaking(false);
         setVoiceError("Speech synthesis is unavailable in this browser.");
         return;
       }
 
-      const targetLang = opts.lang || defaultLanguage;
-      const customRate = opts.rate ?? rate;
-      const allVoices = voices.length ? voices : synth.getVoices();
-      const { voice } = pickVoice(allVoices, targetLang);
-      const localFallbackVoice = pickLocalFallbackVoice(allVoices);
+      runBrowserSpeech(spokenText, targetLang, customRate, sessionId, synth);
 
-      // Always speak in the requested language — set lang on utterance so the browser
-      // uses its online/cloud voice (e.g. Google हिन्दी, Google Kannada) when no local
-      // voice pack is installed. Only fall back to English if the utterance actually fails.
-      const spokenText = text;
-      const spokenLang = LOCALE[targetLang] || "en-IN";
-      // Use matched voice if found, otherwise null = let browser pick the cloud voice for spokenLang
-      const chosenVoice = voice;
+      function runBrowserSpeech(qText, qTargetLang, qRate, sId, synthApi) {
+        const allVoices = voices.length ? voices : synthApi.getVoices();
+        const { voice } = pickVoice(allVoices, qTargetLang);
+        const localFallbackVoice = pickLocalFallbackVoice(allVoices);
+        const spokenLang = LOCALE[qTargetLang] || "en-IN";
+        const chosenVoice = voice;
 
-      setVoiceNotice("");
+        const runQueue = (queueText, qLang, qVoice) => {
+          const sentences = splitSentences(queueText);
+          setSpeaking(true);
+          resumeTimerRef.current = setInterval(() => {
+            if (synthApi.speaking && !synthApi.paused) synthApi.resume();
+          }, 4000);
 
-      setVoiceError("");
-      stop();
-      const sessionId = speakSessionRef.current;
-
-      const runQueue = (queueText, qLang, qVoice) => {
-        const sentences = splitSentences(queueText);
-        setSpeaking(true);
-        resumeTimerRef.current = setInterval(() => {
-          if (synth.speaking && !synth.paused) synth.resume();
-        }, 4000);
-
-        const speakAt = (idx) => {
-          if (speakSessionRef.current !== sessionId) return;
-          if (idx >= sentences.length) {
-            clearInterval(resumeTimerRef.current);
-            setSpeaking(false);
-            setActiveSentenceIdx(-1);
-            return;
-          }
-          setActiveSentenceIdx(idx);
-          const u = new SpeechSynthesisUtterance(sentences[idx]);
-          u.lang = qLang;
-          // Only set explicit voice if one was found — leaving it null lets Chrome/Edge
-          // auto-select the best online cloud voice for the target language (e.g. Google हिन्दी)
-          if (qVoice) u.voice = qVoice;
-          // Natural Indian female cadence: slightly slower + raised pitch
-          u.rate = Math.max(0.75, customRate * 0.92);
-          u.pitch = 1.08;
-          u.volume = 1.0;
-
-          let started = false;
-          let fallbackTriggered = false;
-          const triggerFallback = () => {
-            if (fallbackTriggered || speakSessionRef.current !== sessionId) return;
-            fallbackTriggered = true;
-            // Regional cloud voice failed (offline / no pack) → retry with Indian-accented English
-            const altText = opts.romanText || opts.fallbackText;
-            if (idx === 0 && altText && localFallbackVoice && qVoice !== localFallbackVoice) {
-              synth.cancel();
-              setVoiceNotice("Regional voice unavailable — using Indian English audio fallback.");
-              setTimeout(() => {
-                if (speakSessionRef.current === sessionId) {
-                  runQueue(altText, localFallbackVoice.lang || "en-IN", localFallbackVoice);
-                }
-              }, 50);
+          const speakAt = (idx) => {
+            if (speakSessionRef.current !== sId) return;
+            if (idx >= sentences.length) {
+              clearInterval(resumeTimerRef.current);
+              setSpeaking(false);
+              setActiveSentenceIdx(-1);
               return;
             }
-            clearInterval(resumeTimerRef.current);
-            setSpeaking(false);
-            setActiveSentenceIdx(-1);
-          };
+            setActiveSentenceIdx(idx);
+            const u = new SpeechSynthesisUtterance(sentences[idx]);
+            u.lang = qLang;
+            if (qVoice) u.voice = qVoice;
+            u.rate = Math.max(0.75, qRate * 0.92);
+            u.pitch = 1.08;
+            u.volume = 1.0;
 
-          // Give browser 2 s to start cloud voice (regional voices load slower than local ones)
-          const startGuard = setTimeout(() => {
-            if (!started && speakSessionRef.current === sessionId) {
+            let started = false;
+            let fallbackTriggered = false;
+            const triggerFallback = () => {
+              if (fallbackTriggered || speakSessionRef.current !== sId) return;
+              fallbackTriggered = true;
+              const altText = opts.romanText || opts.fallbackText;
+              if (idx === 0 && altText && localFallbackVoice && qVoice !== localFallbackVoice) {
+                synthApi.cancel();
+                setVoiceNotice("Regional voice unavailable offline — using Indian English audio fallback.");
+                setTimeout(() => {
+                  if (speakSessionRef.current === sId) {
+                    runQueue(altText, localFallbackVoice.lang || "en-IN", localFallbackVoice);
+                  }
+                }, 50);
+                return;
+              }
+              clearInterval(resumeTimerRef.current);
+              setSpeaking(false);
+              setActiveSentenceIdx(-1);
+            };
+
+            const startGuard = setTimeout(() => {
+              if (!started && speakSessionRef.current === sId) {
+                triggerFallback();
+              }
+            }, 2000);
+
+            u.onstart = () => {
+              started = true;
+              clearTimeout(startGuard);
+            };
+            u.onend = () => {
+              clearTimeout(startGuard);
+              if (!fallbackTriggered) speakAt(idx + 1);
+            };
+            u.onerror = () => {
+              clearTimeout(startGuard);
               triggerFallback();
-            }
-          }, 2000);
+            };
+            synthApi.speak(u);
+          };
 
-          u.onstart = () => {
-            started = true;
-            clearTimeout(startGuard);
-          };
-          u.onend = () => {
-            clearTimeout(startGuard);
-            if (!fallbackTriggered) speakAt(idx + 1);
-          };
-          u.onerror = () => {
-            clearTimeout(startGuard);
-            triggerFallback();
-          };
-          synth.speak(u);
+          speakAt(0);
         };
 
-        speakAt(0);
-      };
-
-      timerRef.current = setTimeout(() => {
-        if (speakSessionRef.current !== sessionId) return;
-        runQueue(spokenText, spokenLang, chosenVoice);
-      }, 65);
+        timerRef.current = setTimeout(() => {
+          if (speakSessionRef.current !== sId) return;
+          runQueue(qText, spokenLang, chosenVoice);
+        }, 65);
+      }
     },
     [defaultLanguage, rate, voices, stop]
   );

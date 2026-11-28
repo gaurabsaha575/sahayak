@@ -127,6 +127,29 @@ export async function browserTranslate(text, srcLang, tgtLang) {
   return null;
 }
 
+// ── Cloud Indian Female TTS MP3 (via backend proxy) ─────────────────────────
+export async function fetchTtsAudio(text, lang = "en") {
+  if (!text) return null;
+  try {
+    const token = getAuthToken();
+    const res = await fetch("/api/translator/tts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ text, lang }),
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob || blob.size < 100) return null;
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
 // Doctor & Sahayak ID endpoints
 export const registerDoctor = (payload) =>
   req("/auth/doctor/register", { method: "POST", body: payload });

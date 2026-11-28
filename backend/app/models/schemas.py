@@ -35,6 +35,11 @@ class TranslateRequest(BaseModel):
     target_lang: str = "hi"
 
 
+class TtsRequest(BaseModel):
+    text: str
+    lang: str = "en"
+
+
 class CreatePatientRequest(BaseModel):
     name: str
     age: int | None = None
