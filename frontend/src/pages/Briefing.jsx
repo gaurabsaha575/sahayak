@@ -14,9 +14,7 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
   const [selectedId, setSelectedId] = useState(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
 
-  useEffect(() => {
-    setListenerLang(language);
-  }, [language]);
+  useEffect(() => { setListenerLang(language); }, [language]);
 
   useEffect(() => {
     setErr("");
@@ -24,9 +22,7 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
       .then((data) => {
         setB(data);
         if (data.visits?.length) {
-          setSelectedId((prev) =>
-            data.visits.some((v) => v.id === prev) ? prev : data.visits[0].id
-          );
+          setSelectedId((prev) => data.visits.some((v) => v.id === prev) ? prev : data.visits[0].id);
         }
       })
       .catch((e) => setErr(e.message));
@@ -43,49 +39,39 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
     [filteredVisits, selectedId]
   );
 
-  const counts = b?.counts || {
+  const counts = {
     total: visits.length,
-    red: visits.filter((p) => p.risk?.level === "red").length,
+    red:   visits.filter((p) => p.risk?.level === "red").length,
     amber: visits.filter((p) => p.risk?.level === "amber").length,
     green: visits.filter((p) => p.risk?.level === "green").length,
     vaccine_due: (b?.vaccine_due || []).length,
   };
 
-  if (err) {
-    return (
-      <div className="alert-banner error">
-        <span>{err}</span>
-      </div>
-    );
-  }
-
-  if (!b) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div className="skeleton" style={{ height: 170 }} />
-        <div className="skeleton" />
-        <div className="skeleton" />
-      </div>
-    );
-  }
-
-  const todayFormatted = new Date().toLocaleDateString(listenerLang === "en" ? "en-IN" : `${listenerLang}-IN`, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  const todayFormatted = new Date().toLocaleDateString(
+    listenerLang === "en" ? "en-IN" : `${listenerLang}-IN`,
+    { weekday: "long", day: "numeric", month: "long" }
+  );
 
   const togglePlay = () => {
-    if (voice.speaking) {
-      voice.stop();
-    } else {
-      voice.speak(b.text, {
-        lang: listenerLang,
-        romanText: b.text_roman,
-        fallbackText: b.text_en || b.text,
-      });
-    }
+    if (voice.speaking) { voice.stop(); return; }
+    voice.speak(b.text, {
+      lang: listenerLang,
+      romanText: b.text_roman,
+      fallbackText: b.text_en || b.text,
+    });
   };
+
+  if (err) return (
+    <div className="alert-banner error"><span>{err}</span></div>
+  );
+
+  if (!b) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="skeleton" style={{ height: 180 }} />
+      <div className="skeleton" style={{ height: 70 }} />
+      <div className="skeleton" style={{ height: 70 }} />
+    </div>
+  );
 
   return (
     <div>
@@ -93,25 +79,20 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
       <section className="briefing-studio" aria-label={t("dailyBriefing")}>
         <div className="briefing-studio-head">
           <div className="briefing-kicker">
-            <IconSun size={15} /> {t("dailyBriefing")} · {todayFormatted}
+            <IconSun size={14} /> {t("dailyBriefing")} · {todayFormatted}
           </div>
 
           <label className="listener-pill">
-            <IconGlobe size={14} />
-            <span>{t("briefingVoice")}</span>
+            <IconGlobe size={13} />
+            <span style={{ fontSize: "0.78rem", fontWeight: 600, opacity: .8 }}>{t("briefingVoice")}</span>
             <select
               className="listener-select"
               aria-label={t("briefingVoice")}
               value={listenerLang}
-              onChange={(e) => {
-                voice.stop();
-                setListenerLang(e.target.value);
-              }}
+              onChange={(e) => { voice.stop(); setListenerLang(e.target.value); }}
             >
               {Object.entries(LANG_NAMES).map(([code, label]) => (
-                <option key={code} value={code}>
-                  {label}
-                </option>
+                <option key={code} value={code}>{label}</option>
               ))}
             </select>
           </label>
@@ -119,31 +100,26 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
 
         <p className="briefing-text-hero">{b.text}</p>
         {listenerLang !== "en" && b.text_roman && (
-          <p style={{ margin: "6px 0 0", fontSize: "0.86rem", color: "#cdece4", fontStyle: "italic" }}>
+          <p style={{ margin: "8px 0 0", fontSize: "0.84rem", color: "rgba(255,255,255,.55)", fontStyle: "italic" }}>
             {b.text_roman}
           </p>
         )}
 
         <div className="briefing-player-bar">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", flex: 1 }}>
             <button
               type="button"
               className={`audio-btn${voice.speaking ? " playing" : ""}`}
               onClick={togglePlay}
+              aria-pressed={voice.speaking}
             >
               {voice.speaking ? (
                 <>
-                  <span className="eq-bars" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                  <IconStop size={14} /> {t("stopAudio")}
+                  <span className="eq-bars" aria-hidden="true"><span /><span /><span /></span>
+                  <IconStop size={13} /> {t("stopAudio")}
                 </>
               ) : (
-                <>
-                  <IconVolume size={17} /> {t("readAloud")}
-                </>
+                <><IconVolume size={16} /> {t("readAloud")}</>
               )}
             </button>
 
@@ -159,71 +135,68 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              className="speed-btn"
-              style={{ border: "1px solid rgba(255,255,255,0.28)", padding: "5px 11px" }}
-              onClick={() => voice.playChime("ok")}
-            >
-              {t("testSound")}
-            </button>
           </div>
 
-          <div style={{ fontSize: "0.78rem", color: "#d7f5ee" }}>
+          <div style={{ fontSize: "0.78rem", color: "rgba(255,255,255,.6)", flexShrink: 0 }}>
             {voice.speaking
               ? t("speakingBriefing")
-              : voice.hasNativeVoice(listenerLang)
+              : voice.hasNativeVoice?.(listenerLang)
               ? `${t("voiceReady")} (${listenerLang.toUpperCase()})`
               : t("voiceFallback")}
           </div>
         </div>
 
-        {(voice.voiceNotice || voice.voiceError) && (
-          <div
-            style={{
-              marginTop: 10,
-              padding: "7px 11px",
-              borderRadius: 8,
-              background: "rgba(255,255,255,0.14)",
-              fontSize: "0.8rem",
-              color: "#fef3c7",
-            }}
-          >
+        {(voice.voiceError || voice.voiceNotice) && (
+          <div style={{ marginTop: 10, padding: "7px 12px", borderRadius: 8, background: "rgba(255,255,255,.12)", fontSize: "0.8rem", color: "#fef3c7" }}>
             {voice.voiceError || voice.voiceNotice}
           </div>
         )}
 
-        <div className="briefing-metrics-row">
-          <div className="briefing-pills">
-            <span className="summary-chip red">{counts.red} {t("redUrgent")}</span>
-            <span className="summary-chip amber">{counts.amber} {t("amberFollowup")}</span>
-            <span className="summary-chip green">{counts.green} {t("routine")}</span>
-            {counts.vaccine_due > 0 && (
-              <span className="summary-chip amber">{counts.vaccine_due} {t("vaccineDue")}</span>
-            )}
-          </div>
+        {/* Summary pills */}
+        <div className="briefing-pills" style={{ marginTop: 16 }}>
+          {counts.red > 0 && (
+            <span className="summary-chip" style={{ background: "rgba(220,38,38,.22)", color: "#fca5a5", border: "1px solid rgba(252,165,165,.3)" }}>
+              {counts.red} {t("redUrgent")}
+            </span>
+          )}
+          {counts.amber > 0 && (
+            <span className="summary-chip" style={{ background: "rgba(217,119,6,.2)", color: "#fcd34d", border: "1px solid rgba(252,211,77,.25)" }}>
+              {counts.amber} {t("amberFollowup")}
+            </span>
+          )}
+          {counts.green > 0 && (
+            <span className="summary-chip" style={{ background: "rgba(255,255,255,.12)", color: "rgba(255,255,255,.8)", border: "1px solid rgba(255,255,255,.15)" }}>
+              {counts.green} {t("routine")}
+            </span>
+          )}
+          {counts.vaccine_due > 0 && (
+            <span className="summary-chip" style={{ background: "rgba(217,119,6,.2)", color: "#fcd34d", border: "1px solid rgba(252,211,77,.25)" }}>
+              {counts.vaccine_due} {t("vaccineDue")}
+            </span>
+          )}
+
           {visits[0] && (
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
+              className="btn btn-sm"
+              style={{ background: "rgba(255,255,255,.18)", border: "1px solid rgba(255,255,255,.35)", color: "#fff", marginLeft: "auto" }}
               onClick={() => onStartVisit?.(visits[0])}
             >
-              {t("startPriorityVisit")} ({visits[0].name})
+              {t("startPriorityVisit")} — {visits[0].name}
             </button>
           )}
         </div>
       </section>
 
-      {/* Master-Detail Layout for Today's Visits */}
+      {/* Visit list + detail */}
       <div className="master-detail">
         <div className={mobileDetailOpen ? "hide-on-mobile-when-detail" : ""}>
           <div className="section-heading">
             <h2>{t("todaysVisits")} ({visits.length})</h2>
             <div className="chip-row">
               {[
-                ["all", t("filterAll")],
-                ["red", t("filterRed")],
+                ["all",   t("filterAll")],
+                ["red",   t("filterRed")],
                 ["amber", t("filterAmber")],
                 ["green", t("filterRoutine")],
               ].map(([key, label]) => (
@@ -241,7 +214,9 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
 
           {filteredVisits.length === 0 ? (
             <div className="empty-state">
-              <p style={{ margin: 0, fontWeight: 600 }}>{t("noVisitsMatch")}</p>
+              <div className="empty-state-icon">📋</div>
+              <h3>{t("noVisitsMatch")}</h3>
+              <p className="small muted">Try a different filter.</p>
             </div>
           ) : (
             <div className="patient-list">
@@ -252,10 +227,7 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
                   language={language}
                   selected={selectedPatient?.id === p.id}
                   showNextVisit
-                  onSelect={(pt) => {
-                    setSelectedId(pt.id);
-                    setMobileDetailOpen(true);
-                  }}
+                  onSelect={(pt) => { setSelectedId(pt.id); setMobileDetailOpen(true); }}
                   onCall={onCall}
                   onStartVisit={onStartVisit}
                 />
@@ -264,7 +236,7 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
           )}
         </div>
 
-        <div className={`detail-pane ${mobileDetailOpen ? "" : "hide-on-mobile-when-list"}`}>
+        <div className={`detail-pane${mobileDetailOpen ? "" : " hide-on-mobile-when-list"}`}>
           <PatientDetail
             patient={selectedPatient}
             language={language}

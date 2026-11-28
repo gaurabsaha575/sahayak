@@ -1,0 +1,129 @@
+/* ================================================================
+   Sahayak  components.css  v2.0
+   Component-specific styles that live alongside the components.
+   ================================================================ */
+
+/* ── Patient card internal layout ─────────────────────────────── */
+.patient-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-4) var(--sp-3);
+}
+
+.patient-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-4) var(--sp-3);
+  border-top: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+/* ── Risk badge ───────────────────────────────────────────────── */
+.risk-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.72rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: var(--shadow-xs);
+}
+
+.risk-badge.red   { background: var(--color-red-bg);   color: var(--color-red-text);   border: 1px solid var(--color-red-border); }
+.risk-badge.amber { background: var(--color-amber-bg); color: var(--color-amber-text); border: 1px solid var(--color-amber-border); }
+.risk-badge.green { background: var(--color-green-bg); color: var(--color-green-text); border: 1px solid var(--color-green-border); }
+
+.risk-badge-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.risk-badge.red   .risk-badge-dot { background: var(--color-red); animation: dotPulse 1.9s ease-out infinite; }
+.risk-badge.amber .risk-badge-dot { background: var(--color-amber); }
+.risk-badge.green .risk-badge-dot { background: var(--color-green); }
+
+@keyframes dotPulse {
+  0%        { box-shadow: 0 0 0 0   rgba(201,42,42,.55); }
+  70%, 100% { box-shadow: 0 0 0 7px rgba(201,42,42,0); }
+}
+
+/* ── Status tag variants ──────────────────────────────────────── */
+.status-tag.urgent { background: var(--color-red-bg);   color: var(--color-red-text);   border-color: var(--color-red-border); }
+.status-tag.warn   { background: var(--color-amber-bg); color: var(--color-amber-text); border-color: var(--color-amber-border); }
+
+/* ── SOS Modal ────────────────────────────────────────────────── */
+.sos-modal-title {
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-red-text);
+}
+
+/* ── Diagnostics drawer ───────────────────────────────────────── */
+.diag-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+.diag-row:last-child { border-bottom: none; }
+.diag-label { color: var(--ink-muted); font-weight: var(--font-weight-medium); }
+.diag-value { font-weight: var(--font-weight-semibold); }
+
+/* ── Add patient modal ────────────────────────────────────────── */
+.add-patient-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+/* ── Briefing chips ───────────────────────────────────────────── */
+.briefing-metrics-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-top: var(--sp-3);
+}
+
+/* Summary chip colour variants (inside briefing-studio dark bg) */
+.summary-chip.red   { background: rgba(220,38,38,.22);   color: #fca5a5; border: 1px solid rgba(252,165,165,.35); }
+.summary-chip.amber { background: rgba(217,119,6,.22);   color: #fcd34d; border: 1px solid rgba(252,211,77,.3); }
+.summary-chip.green { background: rgba(255,255,255,.12); color: rgba(255,255,255,.8); border: 1px solid rgba(255,255,255,.18); }
+
+/* ── Patient detail card ──────────────────────────────────────── */
+.detail-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  padding: 0;
+  margin-bottom: var(--sp-4);
+  min-height: var(--touch-min);
+}
+
+/* ── RX sheet accent ──────────────────────────────────────────── */
+.rx-sheet.triage-red   { border-left-color: var(--color-red); background: var(--color-red-bg); }
+.rx-sheet.triage-amber { border-left-color: var(--color-amber); }
+.rx-sheet.triage-green { border-left-color: var(--color-green); }
+
+/* ── Print: hide non-clinical elements ───────────────────────── */
+@media print {
+  .no-print { display: none !important; }
+}

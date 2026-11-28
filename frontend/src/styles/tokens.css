@@ -1,0 +1,215 @@
+/* ============================================================
+   Sahayak Design Tokens  v2.0
+   Colour, spacing, type, motion, z-index – single source of truth
+   ============================================================ */
+
+:root {
+  /* ── Brand palette ─────────────────────────────────────── */
+  --teal-900: #042f27;
+  --teal-800: #074e42;
+  --teal-700: #0b6e5d;      /* primary */
+  --teal-600: #0d8571;
+  --teal-500: #0e9079;
+  --teal-400: #2aad94;
+  --teal-300: #60cbb8;
+  --teal-200: #a8e5db;
+  --teal-100: #d4f3ee;
+  --teal-50:  #ebfaf7;
+
+  /* Semantic aliases */
+  --color-primary:          var(--teal-700);
+  --color-primary-dark:     var(--teal-800);
+  --color-primary-hover:    var(--teal-600);
+  --color-primary-tint:     var(--teal-50);
+  --color-primary-ring:     rgba(11,110,93,.22);
+
+  /* ── Neutral palette ───────────────────────────────────── */
+  --neutral-950: #0a0f0e;
+  --neutral-900: #0f1f1b;
+  --neutral-800: #1c3330;
+  --neutral-700: #2e4f4a;
+  --neutral-600: #3b5a54;
+  --neutral-500: #5a7470;
+  --neutral-400: #7a9490;
+  --neutral-300: #adc4bf;
+  --neutral-200: #d1e0dc;
+  --neutral-150: #dde9e5;
+  --neutral-100: #e8f1ee;
+  --neutral-50:  #f4f8f7;
+  --neutral-0:   #ffffff;
+
+  /* Semantic surface/text aliases */
+  --bg:            var(--neutral-50);
+  --surface:       var(--neutral-0);
+  --surface-raised: var(--neutral-0);
+  --surface-subtle: var(--neutral-100);
+  --surface-muted: var(--neutral-150);
+  --border:        var(--neutral-200);
+  --border-strong: var(--neutral-300);
+  --ink:           var(--neutral-900);
+  --ink-secondary: var(--neutral-700);
+  --ink-muted:     var(--neutral-500);
+  --ink-disabled:  var(--neutral-400);
+
+  /* ── Status colours ────────────────────────────────────── */
+  --red-700:    #b91c1c;
+  --red-600:    #c92a2a;
+  --red-500:    #ef4444;
+  --red-200:    #fca5a5;
+  --red-100:    #fee2e2;
+  --red-50:     #fef2f2;
+
+  --amber-700:  #92400e;
+  --amber-600:  #b45309;
+  --amber-500:  #d97706;
+  --amber-200:  #fcd34d;
+  --amber-100:  #fef3c7;
+  --amber-50:   #fffbeb;
+
+  --green-700:  #065f46;
+  --green-600:  #047857;
+  --green-500:  #059669;
+  --green-200:  #6ee7b7;
+  --green-100:  #d1fae5;
+  --green-50:   #ecfdf5;
+
+  /* Semantic */
+  --color-red:         var(--red-600);
+  --color-red-bg:      var(--red-50);
+  --color-red-border:  var(--red-200);
+  --color-red-text:    var(--red-700);
+
+  --color-amber:       var(--amber-500);
+  --color-amber-bg:    var(--amber-50);
+  --color-amber-border: var(--amber-200);
+  --color-amber-text:  var(--amber-700);
+
+  --color-green:       var(--green-500);
+  --color-green-bg:    var(--green-50);
+  --color-green-border: var(--green-200);
+  --color-green-text:  var(--green-700);
+
+  --color-sos:         #dc2626;
+  --color-sos-hover:   #b91c1c;
+  --color-sos-ring:    rgba(220,38,38,.25);
+
+  /* ── Spacing scale (4-pt base) ─────────────────────────── */
+  --sp-0:   0px;
+  --sp-1:   4px;
+  --sp-2:   8px;
+  --sp-3:   12px;
+  --sp-4:   16px;
+  --sp-5:   20px;
+  --sp-6:   24px;
+  --sp-8:   32px;
+  --sp-10:  40px;
+  --sp-12:  48px;
+  --sp-16:  64px;
+  --sp-20:  80px;
+
+  /* ── Type scale ────────────────────────────────────────── */
+  --text-xs:   0.75rem;    /* 12px */
+  --text-sm:   0.8125rem;  /* 13px */
+  --text-base: 1rem;       /* 16px */
+  --text-md:   1.0625rem;  /* 17px */
+  --text-lg:   1.125rem;   /* 18px */
+  --text-xl:   1.25rem;    /* 20px */
+  --text-2xl:  1.5rem;     /* 24px */
+  --text-3xl:  1.875rem;   /* 30px */
+  --text-4xl:  2.25rem;    /* 36px */
+
+  --leading-tight:  1.2;
+  --leading-snug:   1.375;
+  --leading-normal: 1.5;
+  --leading-relaxed:1.65;
+
+  --font-weight-normal:   400;
+  --font-weight-medium:   500;
+  --font-weight-semibold: 600;
+  --font-weight-bold:     700;
+  --font-weight-extrabold:800;
+
+  /* ── Border radius ─────────────────────────────────────── */
+  --radius-xs:  4px;
+  --radius-sm:  8px;
+  --radius-md:  12px;
+  --radius-lg:  16px;
+  --radius-xl:  20px;
+  --radius-2xl: 28px;
+  --radius-full: 9999px;
+
+  /* ── Shadows ───────────────────────────────────────────── */
+  --shadow-xs:  0 1px 2px  rgba(15,32,27,.04);
+  --shadow-sm:  0 2px 6px  rgba(15,32,27,.06), 0 1px 2px rgba(15,32,27,.04);
+  --shadow-md:  0 4px 16px rgba(15,32,27,.09), 0 2px 4px rgba(15,32,27,.06);
+  --shadow-lg:  0 10px 36px rgba(15,32,27,.13), 0 4px 8px rgba(15,32,27,.08);
+  --shadow-xl:  0 20px 60px rgba(15,32,27,.16), 0 8px 16px rgba(15,32,27,.1);
+
+  /* Focus ring */
+  --ring-primary: 0 0 0 3px var(--color-primary-ring);
+  --ring-sos:     0 0 0 3px var(--color-sos-ring);
+
+  /* ── Motion ────────────────────────────────────────────── */
+  --duration-fast:   120ms;
+  --duration-base:   200ms;
+  --duration-slow:   320ms;
+  --duration-enter:  260ms;
+  --ease-out:        cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out:     cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ── Z-index layers ────────────────────────────────────── */
+  --z-below:   -1;
+  --z-base:     0;
+  --z-raised:   10;
+  --z-topbar:   40;
+  --z-bottomnav: 50;
+  --z-drawer:   60;
+  --z-modal:    70;
+  --z-toast:    80;
+  --z-tooltip:  90;
+
+  /* ── Component tokens ──────────────────────────────────── */
+  --topbar-h:       60px;
+  --bottomnav-h:    68px;
+  --sidebar-w:      240px;
+  --content-max:    1200px;
+  --card-gap:       var(--sp-3);
+  --section-gap:    var(--sp-6);
+
+  /* touch target minimum */
+  --touch-min:      48px;
+
+  /* ── Legacy aliases (backward-compat with pre-v2 component CSS) */
+  --teal:          var(--color-primary);
+  --teal-dark:     var(--color-primary-dark);
+  --teal-hover:    var(--color-primary-hover);
+  --teal-tint:     var(--color-primary-tint);
+  --teal-ring:     var(--color-primary-ring);
+  --red:           var(--color-red);
+  --red-bg:        var(--color-red-bg);
+  --red-text:      var(--color-red-text);
+  --red-border:    var(--color-red-border);
+  --amber:         var(--color-amber);
+  --amber-bg:      var(--color-amber-bg);
+  --amber-text:    var(--color-amber-text);
+  --amber-border:  var(--color-amber-border);
+  --green:         var(--color-green);
+  --green-bg:      var(--color-green-bg);
+  --green-text:    var(--color-green-text);
+  --green-border:  var(--color-green-border);
+  --sos:           var(--color-sos);
+  --sos-hover:     var(--color-sos-hover);
+  --indigo:        #334155;
+  --indigo-tint:   #eef2ff;
+  --indigo-accent: #4338ca;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast:  0ms;
+    --duration-base:  0ms;
+    --duration-slow:  0ms;
+    --duration-enter: 0ms;
+  }
+}

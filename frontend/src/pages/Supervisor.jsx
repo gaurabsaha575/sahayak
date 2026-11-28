@@ -21,11 +21,10 @@ import {
 import RiskBadge from "../components/RiskBadge.jsx";
 import { useT } from "../i18n/translations.js";
 
-function formatElapsed(minutes) {
+function elapsed(minutes) {
   if (minutes == null) return "";
   if (minutes < 60) return `${minutes}m ago`;
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
+  const h = Math.floor(minutes / 60), m = minutes % 60;
   return m ? `${h}h ${m}m ago` : `${h}h ago`;
 }
 
@@ -38,87 +37,64 @@ export default function Supervisor({
   showToast,
 }) {
   const t = useT(language);
-  const [section, setSection] = useState("alerts"); // "alerts" | "team" | "registry" | "audit" | "rules"
-  const [alerts, setAlerts] = useState([]);
-  const [sum, setSum] = useState(null);
-  const [rules, setRules] = useState([]);
-  const [team, setTeam] = useState({ workers: [], villages: [] });
-  const [audit, setAudit] = useState([]);
+  const [section, setSection] = useState("alerts");
+  const [alerts, setAlerts]   = useState([]);
+  const [sum, setSum]         = useState(null);
+  const [rules, setRules]     = useState([]);
+  const [team, setTeam]       = useState({ workers: [], villages: [] });
+  const [audit, setAudit]     = useState([]);
   const [patients, setPatients] = useState([]);
-  const [filter, setFilter] = useState("open");
+  const [filter, setFilter]   = useState("open");
   const [villageFilter, setVillageFilter] = useState("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery]     = useState("");
   const [actionNotes, setActionNotes] = useState({});
-  const [err, setErr] = useState("");
+  const [err, setErr]         = useState("");
   const [exporting, setExporting] = useState(false);
 
   const load = () => {
     setErr("");
     Promise.all([
-      getAlerts(),
-      getSummary(),
+      getAlerts(), getSummary(),
       getRules().catch(() => ({ rules: [] })),
       getTeam().catch(() => ({ workers: [], villages: [] })),
       getAuditLog().catch(() => ({ entries: [] })),
       getPatients().catch(() => []),
-    ])
-      .then(([a, s, r, tm, au, pts]) => {
-        setAlerts(a);
-        setSum(s);
-        setRules(r.rules || []);
-        setTeam(tm);
-        setAudit(au.entries || []);
-        setPatients(pts || []);
-      })
-      .catch((e) => setErr(e.message));
+    ]).then(([a, s, r, tm, au, pts]) => {
+      setAlerts(a); setSum(s);
+      setRules(r.rules || []); setTeam(tm);
+      setAudit(au.entries || []); setPatients(pts || []);
+    }).catch((e) => setErr(e.message));
   };
 
-  useEffect(() => {
-    load();
-  }, [refreshTick]);
+  useEffect(() => { load(); }, [refreshTick]);
 
   const act = async (id) => {
     const note = (actionNotes[id] || "").trim() || undefined;
     try {
       await takeAction(id, note);
       setActionNotes((prev) => ({ ...prev, [id]: "" }));
-      load();
-      onDataChanged?.();
-      showToast?.(t("actionTaken"));
+      load(); onDataChanged?.(); showToast?.(t("actionTaken"));
     } catch (e) {
       if (onAlertActionOfflineFallback) {
         onAlertActionOfflineFallback(id);
-        setAlerts((prev) =>
-          prev.map((a) => (a.id === id ? { ...a, action_taken: true, action_note: note } : a))
-        );
-      } else {
-        setErr(e.message);
-      }
+        setAlerts((prev) => prev.map((a) => a.id === id ? { ...a, action_taken: true, action_note: note } : a));
+      } else { setErr(e.message); }
     }
   };
 
   const handleExport = async () => {
     setExporting(true);
-    try {
-      await downloadRchCsv();
-      showToast?.(t("exportSuccess"));
-    } catch (e) {
-      setErr(e.message);
-    } finally {
-      setExporting(false);
-    }
+    try { await downloadRchCsv(); showToast?.(t("exportSuccess")); }
+    catch (e) { setErr(e.message); }
+    finally { setExporting(false); }
   };
 
   const handleRemovePatient = async (pid) => {
-    try {
-      await deletePatient(pid);
-      load();
-      onDataChanged?.();
-      showToast?.(t("recordRemoved"));
-    } catch (e) {
-      setErr(e.message);
-    }
+    try { await deletePatient(pid); load(); onDataChanged?.(); showToast?.(t("recordRemoved")); }
+    catch (e) { setErr(e.message); }
   };
+
+  const openCount = alerts.filter((a) => !a.action_taken).length;
 
   const filteredAlerts = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -131,10 +107,17 @@ export default function Supervisor({
     });
   }, [alerts, filter, villageFilter, query]);
 
-  const openCount = alerts.filter((a) => !a.action_taken).length;
+  const SECTIONS = [
+    ["alerts",   `${t("escalationAlerts")} (${openCount})`],
+    ["team",     `${t("ashaTeam")} (${team.workers?.length || 0})`],
+    ["registry", `${t("tabPatients")} (${patients.length})`],
+    ["audit",    `${t("auditLog")} (${audit.length})`],
+    ["rules",    `${t("rulebook")} (${rules.length})`],
+  ];
 
   return (
     <div>
+      {/* Page header */}
       <div className="page-header">
         <div>
           <h1 className="page-title">{t("supTitle")}</h1>
@@ -147,19 +130,16 @@ export default function Supervisor({
         </button>
       </div>
 
-      {err && (
-        <div className="alert-banner error">
-          <span>{err}</span>
-        </div>
-      )}
+      {err && <div className="alert-banner error"><span>{err}</span></div>}
 
+      {/* KPI row */}
       {sum && (
-        <section className="kpi-grid" aria-label={t("supTitle")}>
-          <div className="kpi-card teal">
+        <div className="kpi-row" style={{ marginBottom: 24 }}>
+          <div className="kpi-card">
             <div className="kpi-label">{t("totalPatients")}</div>
             <div className="kpi-value">{sum.total_patients ?? patients.length}</div>
           </div>
-          <div className="kpi-card teal">
+          <div className="kpi-card">
             <div className="kpi-label">{t("visitsMonth")}</div>
             <div className="kpi-value">{sum.total_visits}</div>
           </div>
@@ -172,7 +152,7 @@ export default function Supervisor({
             <div className="kpi-value">
               {sum.open_alerts}
               {sum.overdue_alerts > 0 && (
-                <span className="status-tag urgent" style={{ marginLeft: 8, verticalAlign: "middle" }}>
+                <span className="status-tag red" style={{ marginLeft: 8, verticalAlign: "middle", fontSize: "0.65rem" }}>
                   {sum.overdue_alerts} {t("overdue")}
                 </span>
               )}
@@ -182,18 +162,17 @@ export default function Supervisor({
             <div className="kpi-label">{t("vaccinesDue")}</div>
             <div className="kpi-value">{sum.vaccines_due}</div>
           </div>
-        </section>
+        </div>
       )}
 
-      {/* Admin Section Switcher */}
-      <div className="chip-row" style={{ marginBottom: 18 }} role="tablist" aria-label="Admin sections">
-        {[
-          ["alerts", `${t("escalationAlerts")} (${openCount})`],
-          ["team", `${t("ashaTeam")} (${team.workers?.length || 0})`],
-          ["registry", `${t("tabPatients")} (${patients.length})`],
-          ["audit", `${t("auditLog")} (${audit.length})`],
-          ["rules", `${t("rulebook")} (${rules.length})`],
-        ].map(([key, label]) => (
+      {/* Section tabs */}
+      <div
+        className="chip-row"
+        style={{ marginBottom: 20, overflowX: "auto", flexWrap: "nowrap", paddingBottom: 4 }}
+        role="tablist"
+        aria-label="Admin sections"
+      >
+        {SECTIONS.map(([key, label]) => (
           <button
             key={key}
             type="button"
@@ -201,17 +180,19 @@ export default function Supervisor({
             aria-selected={section === key}
             className={`filter-chip${section === key ? " active" : ""}`}
             onClick={() => setSection(key)}
+            style={{ flexShrink: 0 }}
           >
             {label}
           </button>
         ))}
       </div>
 
+      {/* ── Alerts ── */}
       {section === "alerts" && (
         <section>
-          <div className="filter-bar" style={{ marginBottom: 14 }}>
-            <div className="search-box" style={{ flex: 1, minWidth: 200 }}>
-              <IconSearch size={16} />
+          <div className="filter-bar" style={{ flexWrap: "wrap" }}>
+            <div className="search-box" style={{ flex: "1 1 180px", minWidth: 180 }}>
+              <IconSearch size={15} />
               <input
                 className="search-input"
                 placeholder={t("searchPlaceholder")}
@@ -222,7 +203,7 @@ export default function Supervisor({
 
             <select
               className="input-clinical"
-              style={{ width: "auto", minWidth: 150 }}
+              style={{ width: "auto", minWidth: 140, minHeight: 44 }}
               value={villageFilter}
               onChange={(e) => setVillageFilter(e.target.value)}
               aria-label={t("village")}
@@ -233,27 +214,26 @@ export default function Supervisor({
               ))}
             </select>
 
-            <div className="chip-row">
-              {[
-                ["open", `${t("open")} (${openCount})`],
-                ["done", `${t("resolved")} (${alerts.length - openCount})`],
-                ["all", `${t("filterAll")} (${alerts.length})`],
-              ].map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`filter-chip${filter === key ? " active" : ""}`}
-                  onClick={() => setFilter(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {[
+              ["open", `${t("open")} (${openCount})`],
+              ["done", `${t("resolved")} (${alerts.length - openCount})`],
+              ["all",  `${t("filterAll")} (${alerts.length})`],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`filter-chip${filter === key ? " active" : ""}`}
+                onClick={() => setFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           {filteredAlerts.length === 0 ? (
             <div className="empty-state">
-              <p style={{ margin: 0, fontWeight: 600 }}>{t("noRiskFlags")}</p>
+              <div className="empty-state-icon">✓</div>
+              <h3>{t("noRiskFlags")}</h3>
             </div>
           ) : (
             <div className="patient-list">
@@ -262,49 +242,39 @@ export default function Supervisor({
                 return (
                   <article
                     key={a.id}
-                    className={`alert-card${a.action_taken ? " resolved" : ""}${isSos ? " sos" : ""}`}
+                    className={`alert-card level-${a.action_taken ? "green" : "red"}${a.action_taken ? " action-taken" : ""}${isSos ? " level-red" : ""}`}
                   >
-                    <div style={{ flex: 1, minWidth: 220 }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <strong style={{ fontSize: "1.02rem" }}>{a.patient_name}</strong>
                         {isSos && (
-                          <span className="status-tag urgent">
-                            <IconShieldAlert size={12} /> SOS
+                          <span className="status-tag red">
+                            <IconShieldAlert size={11} /> SOS
                           </span>
                         )}
                         {a.overdue && !a.action_taken && (
-                          <span className="status-tag urgent">{t("overdue")}</span>
+                          <span className="status-tag red">{t("overdue")}</span>
                         )}
-                        {a.action_taken ? (
-                          <span className="risk-badge green">
-                            <span className="risk-badge-dot" /> {t("actionTaken")}
-                          </span>
-                        ) : (
-                          <RiskBadge level="red" language={language} />
-                        )}
+                        {a.action_taken
+                          ? <span className="status-tag green">{t("actionTaken")}</span>
+                          : <RiskBadge level="red" language={language} />
+                        }
                       </div>
 
-                      <div className="patient-meta" style={{ marginTop: 5 }}>
+                      <div className="patient-meta" style={{ marginTop: 6 }}>
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                          <IconMapPin size={13} /> {a.village || "—"}
+                          <IconMapPin size={12} /> {a.village || "—"}
                         </span>
-                        {a.elapsed_minutes != null && (
-                          <>
-                            <span>·</span>
-                            <span>{formatElapsed(a.elapsed_minutes)}</span>
-                          </>
-                        )}
+                        {a.elapsed_minutes != null && <><span>·</span><span>{elapsed(a.elapsed_minutes)}</span></>}
                         {a.created_at && (
-                          <>
-                            <span>·</span>
-                            <span>{new Date(a.created_at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}</span>
-                          </>
+                          <><span>·</span>
+                          <span>{new Date(a.created_at).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}</span></>
                         )}
                       </div>
 
-                      <div className="tag-row" style={{ marginTop: 8 }}>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
                         {(a.reason_codes || []).map((code) => (
-                          <span key={code} className={`status-tag ${a.action_taken ? "" : "urgent"}`}>
+                          <span key={code} className={`status-tag${a.action_taken ? "" : " red"}`}>
                             {t(`sym_${code}`) !== `sym_${code}` ? t(`sym_${code}`) : code}
                           </span>
                         ))}
@@ -318,7 +288,7 @@ export default function Supervisor({
                     </div>
 
                     {!a.action_taken && (
-                      <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 220 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 200, flexShrink: 0 }}>
                         <input
                           className="input-clinical"
                           placeholder={t("actionNotePlaceholder")}
@@ -326,7 +296,7 @@ export default function Supervisor({
                           onChange={(e) => setActionNotes((prev) => ({ ...prev, [a.id]: e.target.value }))}
                         />
                         <button type="button" className="btn" onClick={() => act(a.id)}>
-                          <IconCheck size={16} /> {t("markAction")}
+                          <IconCheck size={15} /> {t("markAction")}
                         </button>
                       </div>
                     )}
@@ -338,35 +308,33 @@ export default function Supervisor({
         </section>
       )}
 
+      {/* ── ASHA Team ── */}
       {section === "team" && (
         <section className="card">
-          <div className="section-heading">
-            <h2><IconUsers size={18} /> {t("ashaTeam")}</h2>
+          <div className="section-heading" style={{ marginBottom: 16 }}>
+            <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <IconUsers size={18} /> {t("ashaTeam")}
+            </h2>
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>{t("workerCol")}</th>
-                  <th>{t("sectorCol")}</th>
-                  <th>{t("patientsCol")}</th>
-                  <th>{t("highRiskPatients")}</th>
-                  <th>{t("visitsMonth")}</th>
-                  <th>{t("statusCol")}</th>
-                </tr>
-              </thead>
+              <thead><tr>
+                <th>{t("workerCol")}</th>
+                <th>{t("sectorCol")}</th>
+                <th>{t("patientsCol")}</th>
+                <th>{t("highRiskPatients")}</th>
+                <th>{t("visitsMonth")}</th>
+                <th>{t("statusCol")}</th>
+              </tr></thead>
               <tbody>
                 {(team.workers || []).map((w) => (
                   <tr key={w.id}>
-                    <td>
-                      <strong>{w.name}</strong>
-                      <div className="small muted">{w.phone}</div>
-                    </td>
+                    <td><strong>{w.name}</strong><div className="small muted">{w.phone}</div></td>
                     <td>{w.sector}</td>
                     <td>{w.patients_assigned}</td>
-                    <td><span className="status-tag urgent">{w.high_risk_cases}</span></td>
+                    <td><span className="status-tag red">{w.high_risk_cases}</span></td>
                     <td>{w.visits_logged}</td>
-                    <td><span className="status-tag">{w.status}</span></td>
+                    <td><span className="status-tag green">{w.status}</span></td>
                   </tr>
                 ))}
               </tbody>
@@ -375,23 +343,22 @@ export default function Supervisor({
         </section>
       )}
 
+      {/* ── Patient Registry ── */}
       {section === "registry" && (
         <section className="card">
-          <div className="section-heading">
+          <div className="section-heading" style={{ marginBottom: 16 }}>
             <h2>{t("patientRegistry")} ({patients.length})</h2>
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>{t("patientName")}</th>
-                  <th>{t("village")}</th>
-                  <th>{t("bloodPressure")}</th>
-                  <th>{t("nextVisit")}</th>
-                  <th>{t("statusCol")}</th>
-                  <th></th>
-                </tr>
-              </thead>
+              <thead><tr>
+                <th>{t("patientName")}</th>
+                <th>{t("village")}</th>
+                <th>{t("bloodPressure")}</th>
+                <th>{t("nextVisit")}</th>
+                <th>{t("statusCol")}</th>
+                <th></th>
+              </tr></thead>
               <tbody>
                 {patients.map((p) => (
                   <tr key={p.id}>
@@ -401,10 +368,10 @@ export default function Supervisor({
                     <td>{p.next_visit || "—"}</td>
                     <td><RiskBadge level={p.risk?.level || "green"} language={language} /></td>
                     <td>
-                      <div className="quick-actions">
+                      <div style={{ display: "flex", gap: 6 }}>
                         {onStartVisit && (
                           <button type="button" className="btn btn-secondary btn-sm" onClick={() => onStartVisit(p)}>
-                            <IconStethoscope size={14} /> {t("startVisit")}
+                            <IconStethoscope size={13} /> {t("startVisit")}
                           </button>
                         )}
                         <button type="button" className="btn btn-danger btn-sm" onClick={() => handleRemovePatient(p.id)}>
@@ -420,9 +387,10 @@ export default function Supervisor({
         </section>
       )}
 
+      {/* ── Audit Log ── */}
       {section === "audit" && (
         <section className="card">
-          <div className="section-heading">
+          <div className="section-heading" style={{ marginBottom: 16 }}>
             <h2>{t("auditLog")} ({audit.length})</h2>
           </div>
           {audit.length === 0 ? (
@@ -430,14 +398,12 @@ export default function Supervisor({
           ) : (
             <div className="admin-table-wrap">
               <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>{t("timeCol")}</th>
-                    <th>{t("actorCol")}</th>
-                    <th>{t("actionCol")}</th>
-                    <th>{t("targetCol")}</th>
-                  </tr>
-                </thead>
+                <thead><tr>
+                  <th>{t("timeCol")}</th>
+                  <th>{t("actorCol")}</th>
+                  <th>{t("actionCol")}</th>
+                  <th>{t("targetCol")}</th>
+                </tr></thead>
                 <tbody>
                   {audit.map((entry) => (
                     <tr key={entry.id}>
@@ -445,8 +411,8 @@ export default function Supervisor({
                         {new Date(entry.timestamp).toLocaleString("en-IN", { dateStyle: "short", timeStyle: "short" })}
                       </td>
                       <td><strong>{entry.actor_id}</strong> <span className="small muted">({entry.actor_role})</span></td>
-                      <td><span className="status-tag">{entry.action}</span></td>
-                      <td className="small">{entry.target} {entry.detail ? `· ${entry.detail}` : ""}</td>
+                      <td><span className="status-tag green">{entry.action}</span></td>
+                      <td className="small">{entry.target}{entry.detail ? ` · ${entry.detail}` : ""}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -456,16 +422,23 @@ export default function Supervisor({
         </section>
       )}
 
+      {/* ── Clinical Rules ── */}
       {section === "rules" && (
         <section className="card">
-          <div className="section-heading">
+          <div className="section-heading" style={{ marginBottom: 16 }}>
             <h2>{t("rulebook")} ({rules.length})</h2>
           </div>
-          <div className="kv-list">
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {rules.map((r) => (
-              <div className="kv-row" key={r.id}>
+              <div
+                key={r.id}
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, padding: "12px 0", borderBottom: "1px solid var(--border)" }}
+              >
                 <div>
-                  <strong>{r.id}</strong> <span>{r.description}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                    <code style={{ fontSize: "0.78rem", background: "var(--surface-subtle)", padding: "2px 6px", borderRadius: 4 }}>{r.id}</code>
+                    <span style={{ fontWeight: 600 }}>{r.description}</span>
+                  </div>
                   <div className="small muted">{r.source} · {r.status}</div>
                 </div>
                 <RiskBadge level={r.level} language={language} />

@@ -17,14 +17,14 @@ export default function Patients({
   showToast,
 }) {
   const t = useT(language);
-  const [list, setList] = useState(null);
-  const [err, setErr] = useState("");
-  const [query, setQuery] = useState("");
+  const [list, setList]           = useState(null);
+  const [err, setErr]             = useState("");
+  const [query, setQuery]         = useState("");
   const [triageFilter, setTriageFilter] = useState("all");
   const [catFilter, setCatFilter] = useState("all");
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId]     = useState(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  const [addOpen, setAddOpen]     = useState(false);
 
   const load = () => {
     setErr("");
@@ -32,7 +32,7 @@ export default function Patients({
       .then((data) => {
         setList(data);
         if (data.length) {
-          setSelectedId((prev) => (data.some((p) => p.id === prev) ? prev : data[0].id));
+          setSelectedId((prev) => data.some((p) => p.id === prev) ? prev : data[0].id);
         } else {
           setSelectedId(null);
         }
@@ -40,9 +40,7 @@ export default function Patients({
       .catch((e) => setErr(e.message));
   };
 
-  useEffect(() => {
-    load();
-  }, [refreshTick]);
+  useEffect(() => { load(); }, [refreshTick]);
 
   const filtered = useMemo(() => {
     if (!list) return [];
@@ -64,30 +62,19 @@ export default function Patients({
     try {
       await deletePatient(pid);
       setMobileDetailOpen(false);
-      load();
-      onDataChanged?.();
-    } catch (e) {
-      setErr(e.message);
-    }
+      load(); onDataChanged?.();
+    } catch (e) { setErr(e.message); }
   };
 
-  if (err) {
-    return (
-      <div className="alert-banner error">
-        <span>{err}</span>
-      </div>
-    );
-  }
+  if (err) return <div className="alert-banner error"><span>{err}</span></div>;
 
-  if (!list) {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div className="skeleton" />
-        <div className="skeleton" />
-        <div className="skeleton" />
-      </div>
-    );
-  }
+  if (!list) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="skeleton" style={{ height: 70 }} />
+      <div className="skeleton" style={{ height: 70 }} />
+      <div className="skeleton" style={{ height: 70 }} />
+    </div>
+  );
 
   return (
     <div>
@@ -102,10 +89,12 @@ export default function Patients({
       </div>
 
       <div className="master-detail">
+        {/* List panel */}
         <div className={mobileDetailOpen ? "hide-on-mobile-when-detail" : ""}>
-          <div className="filter-bar">
+          {/* Search + filters */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
             <div className="search-box">
-              <IconSearch size={16} />
+              <IconSearch size={15} />
               <input
                 className="search-input"
                 type="search"
@@ -116,10 +105,10 @@ export default function Patients({
               />
             </div>
 
-            <div className="chip-row">
+            <div className="chip-row" style={{ flexWrap: "wrap" }}>
               {[
-                ["all", t("allRisk")],
-                ["red", t("filterRed")],
+                ["all",   t("allRisk")],
+                ["red",   t("filterRed")],
                 ["amber", t("filterAmber")],
                 ["green", t("filterRoutine")],
               ].map(([val, label]) => (
@@ -132,12 +121,12 @@ export default function Patients({
                   {label}
                 </button>
               ))}
-              <span className="muted" style={{ margin: "0 2px" }}>|</span>
+              <span className="muted" style={{ padding: "0 4px", alignSelf: "center" }}>|</span>
               {[
-                ["all", t("allGroups")],
+                ["all",      t("allGroups")],
                 ["pregnant", t("catPregnant")],
-                ["infant", t("catInfant")],
-                ["elderly", t("catElderly")],
+                ["infant",   t("catInfant")],
+                ["elderly",  t("catElderly")],
               ].map(([val, label]) => (
                 <button
                   key={val}
@@ -153,7 +142,9 @@ export default function Patients({
 
           {filtered.length === 0 ? (
             <div className="empty-state">
-              <p style={{ margin: 0, fontWeight: 600 }}>{t("noPatientsMatch")}</p>
+              <div className="empty-state-icon">👥</div>
+              <h3>{t("noPatientsMatch")}</h3>
+              <p className="small muted">Try adjusting your filters.</p>
             </div>
           ) : (
             <div className="patient-list">
@@ -164,10 +155,7 @@ export default function Patients({
                   language={language}
                   selected={selectedPatient?.id === p.id}
                   showNextVisit
-                  onSelect={(pt) => {
-                    setSelectedId(pt.id);
-                    setMobileDetailOpen(true);
-                  }}
+                  onSelect={(pt) => { setSelectedId(pt.id); setMobileDetailOpen(true); }}
                   onCall={onCall}
                   onStartVisit={onStartVisit}
                 />
@@ -176,7 +164,8 @@ export default function Patients({
           )}
         </div>
 
-        <div className={`detail-pane ${mobileDetailOpen ? "" : "hide-on-mobile-when-list"}`}>
+        {/* Detail pane */}
+        <div className={`detail-pane${mobileDetailOpen ? "" : " hide-on-mobile-when-list"}`}>
           <PatientDetail
             patient={selectedPatient}
             language={language}
@@ -195,8 +184,7 @@ export default function Patients({
         language={language}
         onCreated={(created) => {
           setSelectedId(created.id);
-          load();
-          onDataChanged?.();
+          load(); onDataChanged?.();
           showToast?.(`${created.name}`);
         }}
       />
