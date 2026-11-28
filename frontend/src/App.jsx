@@ -294,28 +294,117 @@ export default function App() {
     );
   }
 
+  const activeTab = TABS.find((item) => item.id === tab) || TABS[0];
+  const portalTitle = isDoctorRole
+    ? "SAHAYAK MD"
+    : isPatientRole
+    ? "SAHAYAK CARE"
+    : "SAHAYAK ASHA";
+  const portalSub = isDoctorRole
+    ? t("roleDoctorShort")
+    : isPatientRole
+    ? t("rolePatientShort")
+    : t("brandSub");
+  const roleBadgeLabel = isDoctorRole
+    ? t("roleDoctor")
+    : isPatientRole
+    ? t("catPatient")
+    : t("roleAshaOnly");
+  const roleAccentStyle = isDoctorRole
+    ? { background: "rgba(14,165,233,0.2)", color: "#38bdf8" }
+    : isPatientRole
+    ? { background: "rgba(168,85,247,0.2)", color: "#d8b4fe" }
+    : { background: "rgba(16,185,129,0.2)", color: "#34d399" };
+
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="brand">
-            <div className="brand-mark">
-              <BrandLogo size={21} />
+    <div className="adm-shell">
+      {/* ── Enterprise Dark-Slate Sidebar (matches Admin Console) ── */}
+      <aside className="adm-sidebar" aria-label="Primary Navigation">
+        <div className="adm-sidebar-brand">
+          <div className="adm-sidebar-badge">
+            <BrandLogo size={18} />
+          </div>
+          <div>
+            <div className="adm-sidebar-title">{portalTitle}</div>
+            <div className="adm-sidebar-sub">{portalSub}</div>
+          </div>
+        </div>
+
+        {session.user && (
+          <div className="adm-user-card">
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {session.user.name}
+              </div>
+              <div style={{ fontSize: "0.7rem", color: "#94a3b8", fontFamily: "ui-monospace, monospace" }}>
+                {session.user.sahayak_id || session.patient?.sahayak_id || session.user.id || "SAHAYAK"}
+              </div>
             </div>
-            <div className="brand-text">
-              <span className="brand-title">Sahayak</span>
-              <span className="brand-sub">
-                {session.user?.name
-                  ? `${session.user.name} · ${
-                      isDoctorRole
-                        ? t("roleDoctor")
-                        : isPatientRole
-                        ? t("rolePatient")
-                        : t("brandSub")
-                    }`
-                  : t("brandSub")}
+            <span style={{ fontSize: "0.65rem", fontWeight: 700, padding: "2px 7px", borderRadius: 999, flexShrink: 0, ...roleAccentStyle }}>
+              {roleBadgeLabel}
+            </span>
+          </div>
+        )}
+
+        <div className="adm-nav-group-label">{t("workspaceNav") || "Workspace"}</div>
+        <nav className="adm-nav">
+          {TABS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`adm-nav-item${tab === id ? " active" : ""}`}
+              onClick={() => setTab(id)}
+            >
+              <span className="adm-nav-left">
+                <Icon size={16} />
+                <span>{label}</span>
+              </span>
+              {id === "patients" && patients.length > 0 && (
+                <span className="adm-nav-count">{patients.length}</span>
+              )}
+              {id === "supervisor" && openAlertsCount > 0 && (
+                <span className="adm-nav-count red">{openAlertsCount}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="adm-sidebar-foot">
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ width: "100%", background: "rgba(220,38,38,0.18)", borderColor: "rgba(239,68,68,0.45)", color: "#fca5a5" }}
+            onClick={() => handleOpenSos(isPatientRole ? session.patient : null)}
+          >
+            <IconShieldAlert size={14} /> {t("sos")}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ width: "100%", background: "rgba(255,255,255,0.06)", borderColor: "rgba(255,255,255,0.14)", color: "#cbd5e1" }}
+            onClick={handleLogout}
+          >
+            {t("logout")}
+          </button>
+        </div>
+      </aside>
+
+      {/* ── Main Workspace ── */}
+      <div className="adm-main">
+        <header className="adm-topbar">
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 2 }}>
+              <span className="small muted" style={{ fontWeight: 600 }}>Sahayak /</span>
+              <h1 className="page-title" style={{ margin: 0, fontSize: "1.2rem" }}>
+                {activeTab?.label}
+              </h1>
+              <span className="adm-status-pill">
+                <span className="adm-status-dot" /> {roleBadgeLabel}
               </span>
             </div>
+            <p className="small muted" style={{ margin: 0 }}>
+              {session.user?.name ? `${session.user.name} · ${portalSub}` : portalSub}
+            </p>
           </div>
 
           <div className="topbar-actions">
@@ -363,32 +452,9 @@ export default function App() {
               {t("logout")}
             </button>
           </div>
-        </div>
+        </header>
 
-        <div className="desktop-nav-wrap">
-          <nav className="desktop-nav" aria-label="Primary Navigation">
-            {TABS.map(({ id, label, Icon }) => (
-              <button
-                key={id}
-                type="button"
-                className={`nav-tab${tab === id ? " active" : ""}`}
-                onClick={() => setTab(id)}
-              >
-                <Icon size={17} />
-                <span>{label}</span>
-                {id === "patients" && patients.length > 0 && (
-                  <span className="nav-count">{patients.length}</span>
-                )}
-                {id === "supervisor" && openAlertsCount > 0 && (
-                  <span className="nav-count alert">{openAlertsCount}</span>
-                )}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </header>
-
-      <main className="workspace">
+        <main className="adm-canvas">
         {isPatientRole ? (
           tab === "translator" ? (
             <Translator language={language} voice={voice} />
@@ -478,23 +544,7 @@ export default function App() {
           </>
         )}
       </main>
-
-      <nav className="bottom-nav" aria-label="Mobile Navigation">
-          {TABS.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`bottom-nav-btn${tab === id ? " active" : ""}`}
-              onClick={() => setTab(id)}
-            >
-              <Icon size={19} />
-              <span>{label}</span>
-              {id === "supervisor" && openAlertsCount > 0 && (
-                <span className="bottom-badge">{openAlertsCount}</span>
-              )}
-            </button>
-          ))}
-        </nav>
+      </div>
 
       <DiagnosticsDrawer
         open={diagnosticsOpen}

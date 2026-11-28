@@ -371,6 +371,7 @@ const DICT = {
     symptomsLabel: "Symptoms",
     tryDifferentFilter: "Try a different filter.",
     portalMsgReady: "Message ready for ASHA worker",
+    workspaceNav: "Workspace",
   },
   hi: {
     brandSub: "आशा क्लिनिकल सहायक",
@@ -665,6 +666,7 @@ const DICT = {
     symptomsLabel: "लक्षण",
     tryDifferentFilter: "कोई दूसरा फ़िल्टर आज़माएँ।",
     portalMsgReady: "आशा कार्यकर्ता के लिए संदेश तैयार है",
+    workspaceNav: "कार्यक्षेत्र",
   },
   kn: {
     brandSub: "ಆಶಾ ಕ್ಲಿನಿಕಲ್ ಸಹಾಯಕ",
@@ -959,6 +961,7 @@ const DICT = {
     symptomsLabel: "ಲಕ್ಷಣಗಳು",
     tryDifferentFilter: "ಬೇರೆ ಫಿಲ್ಟರ್ ಪ್ರಯತ್ನಿಸಿ.",
     portalMsgReady: "ಆಶಾ ಕಾರ್ಯಕರ್ತೆಗೆ ಸಂದೇಶ ಸಿದ್ಧವಾಗಿದೆ",
+    workspaceNav: "ಕಾರ್ಯಕ್ಷೇತ್ರ",
   },
   ta: {
     brandSub: "ஆஷா மருத்துவ உதவியாளர்",
@@ -1253,6 +1256,7 @@ const DICT = {
     symptomsLabel: "அறிகுறிகள்",
     tryDifferentFilter: "வேறு வடிகட்டியை முயற்சிக்கவும்.",
     portalMsgReady: "ஆஷா பணியாளருக்கு செய்தி தயார்",
+    workspaceNav: "பணியிடம்",
   },
   te: {
     brandSub: "ఆశా క్లినికల్ సహాయకుడు",
@@ -1547,6 +1551,7 @@ const DICT = {
     symptomsLabel: "లక్షణాలు",
     tryDifferentFilter: "మరొక ఫిల్టర్ ప్రయత్నించండి.",
     portalMsgReady: "ఆశా కార్యకర్తకు సందేశం సిద్ధంగా ఉంది",
+    workspaceNav: "వర్క్‌స్పేస్",
   },
 };
 
