@@ -98,6 +98,9 @@ export function useVoice(defaultLanguage = "en") {
   const [activeSentenceIdx, setActiveSentenceIdx] = useState(-1);
 
   const recRef = useRef(null);
+  const wantListeningRef = useRef(false);
+  const committedRef = useRef("");
+  const restartTimerRef = useRef(null);
   const speakSessionRef = useRef(0);
   const timerRef = useRef(null);
   const resumeTimerRef = useRef(null);
@@ -158,6 +161,11 @@ export function useVoice(defaultLanguage = "en") {
   }, []);
 
   const stopListening = useCallback(() => {
+    wantListeningRef.current = false;
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     try {
       recRef.current?.stop();
     } catch {
@@ -429,75 +437,122 @@ export function useVoice(defaultLanguage = "en") {
         return;
       }
 
-      const r = new SR();
+      const isMobile =
+        typeof navigator !== "undefined" &&
+        /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       const targetLang = opts.lang || defaultLanguage;
-      r.lang = LOCALE[targetLang] || "en-IN";
-      r.continuous = opts.continuous ?? true;
-      r.interimResults = true;
-      r.maxAlternatives = 1;
+      const wantContinuous = opts.continuous ?? true;
 
-      let committed = "";
-      let latestInterim = "";
-
-      r.onstart = () => {
-        playChime("mic");
-        startMicMeter();
-      };
-
-      r.onresult = (e) => {
-        let interim = "";
-        let newlyFinal = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const chunk = e.results[i][0].transcript;
-          if (e.results[i].isFinal) {
-            newlyFinal += (newlyFinal ? " " : "") + chunk.trim();
-          } else {
-            interim += (interim ? " " : "") + chunk;
-          }
-        }
-        if (newlyFinal) {
-          committed = committed ? `${committed} ${newlyFinal}` : newlyFinal;
-          opts.onFinal?.(committed, newlyFinal);
-        }
-        latestInterim = interim.trim();
-        setInterimText(interim);
-        opts.onInterim?.(committed, interim);
-      };
-
-      r.onerror = (e) => {
-        const map = {
-          "not-allowed": "Microphone access denied. Allow microphone permission in your browser.",
-          "no-speech": "No speech detected. Speak closer to the microphone and try again.",
-          "audio-capture": "No working microphone detected on this device.",
-          network: "Speech service network error. Check internet or type clinical notes.",
-          aborted: "",
-        };
-        const msg = map[e.error] ?? `Voice input error (${e.error}).`;
-        if (msg) setVoiceError(msg);
-        cleanupMicMeter();
-        setListening(false);
-        setInterimText("");
-      };
-
-      r.onend = () => {
-        const fullText = [committed, latestInterim].filter(Boolean).join(" ").trim();
-        if (fullText && fullText !== committed) {
-          opts.onFinal?.(fullText, latestInterim);
-        }
-        cleanupMicMeter();
-        setListening(false);
-        setInterimText("");
-        opts.onEnd?.(fullText);
-      };
-
-      recRef.current = r;
+      wantListeningRef.current = true;
+      committedRef.current = "";
       setListening(true);
-      try {
-        r.start();
-      } catch (err) {
-        setListening(false);
-        setVoiceError(err?.message || "Could not start microphone.");
-      }
+
+      const startSession = () => {
+        if (!wantListeningRef.current) return;
+        const r = new SR();
+        r.lang = LOCALE[targetLang] || "en-IN";
+        // Android Chrome SpeechRecognition fails or drops results with continuous=true;
+        // use continuous=false + auto-restart loop on mobile for rock-solid dictation.
+        r.continuous = isMobile ? false : wantContinuous;
+        r.interimResults = true;
+        r.maxAlternatives = 1;
+
+        let latestInterim = "";
+        let finalizedInSession = false;
+
+        r.onstart = () => {
+          // On mobile, getUserMedia / AudioContext steals hardware mic focus from SpeechRecognition.
+          if (!isMobile) {
+            playChime("mic");
+            startMicMeter();
+          } else {
+            setMicLevel(45);
+          }
+        };
+
+        r.onresult = (e) => {
+          let interim = "";
+          let newlyFinal = "";
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const chunk = e.results[i][0]?.transcript || "";
+            if (e.results[i].isFinal) {
+              newlyFinal += (newlyFinal ? " " : "") + chunk.trim();
+            } else {
+              interim += (interim ? " " : "") + chunk;
+            }
+          }
+          if (newlyFinal) {
+            finalizedInSession = true;
+            committedRef.current = committedRef.current
+              ? `${committedRef.current} ${newlyFinal}`
+              : newlyFinal;
+            opts.onFinal?.(committedRef.current, newlyFinal);
+          }
+          latestInterim = interim.trim();
+          setInterimText(interim);
+          opts.onInterim?.(committedRef.current, interim);
+        };
+
+        r.onerror = (e) => {
+          // On mobile continuous mode, transient "no-speech" / "aborted" just restarts cleanly
+          if (
+            wantListeningRef.current &&
+            wantContinuous &&
+            isMobile &&
+            (e.error === "no-speech" || e.error === "aborted")
+          ) {
+            return;
+          }
+          const map = {
+            "not-allowed": "Microphone access denied. Allow microphone permission in your browser.",
+            "no-speech": "No speech detected. Speak closer to the microphone and try again.",
+            "audio-capture": "No working microphone detected on this device.",
+            network: "Speech service network error. Check internet or type clinical notes.",
+            aborted: "",
+          };
+          const msg = map[e.error] ?? `Voice input error (${e.error}).`;
+          if (msg) setVoiceError(msg);
+          wantListeningRef.current = false;
+          cleanupMicMeter();
+          setListening(false);
+          setInterimText("");
+        };
+
+        r.onend = () => {
+          // Commit any trailing interim text that wasn't marked isFinal before session ended
+          if (!finalizedInSession && latestInterim) {
+            committedRef.current = committedRef.current
+              ? `${committedRef.current} ${latestInterim}`
+              : latestInterim;
+            opts.onFinal?.(committedRef.current, latestInterim);
+          }
+          setInterimText("");
+
+          if (wantListeningRef.current && wantContinuous) {
+            restartTimerRef.current = setTimeout(() => {
+              if (wantListeningRef.current) startSession();
+            }, 150);
+            return;
+          }
+
+          wantListeningRef.current = false;
+          cleanupMicMeter();
+          setListening(false);
+          opts.onEnd?.(committedRef.current);
+        };
+
+        recRef.current = r;
+        try {
+          r.start();
+        } catch (err) {
+          wantListeningRef.current = false;
+          cleanupMicMeter();
+          setListening(false);
+          setVoiceError(err?.message || "Could not start microphone.");
+        }
+      };
+
+      startSession();
     },
     [SR, defaultLanguage, listening, stopListening, playChime, startMicMeter, cleanupMicMeter]
   );
