@@ -20,18 +20,27 @@ function normLang(lang = "") {
   return lang.toLowerCase().replace(/_/g, "-");
 }
 
+// Male voice name patterns to avoid
 function isMaleVoice(v) {
   const name = (v.name || "").toLowerCase();
-  return /(ravi|prabhat|hemant|rishi|madhur|david|mark|daniel|alex|george|male)/.test(name);
+  return /(ravi|prabhat|hemant|rishi|madhur|david|mark|daniel|alex|george|\bmale\b)/.test(name);
 }
 
+// Prefer natural Indian female voices — Google online voices for regional langs are best
 function isPreferredFemaleVoice(v) {
   const name = (v.name || "").toLowerCase();
-  return /(neerja|swara|heera|kavya|sapna|shruti|veena|lekha|priya|ananya|aditi|raveena|kalpana|zira|samantha|female|google)/.test(name);
+  // Google online voices for Indian languages (Chrome) — these sound most natural
+  if (/google\s+(हिन्दी|hindi|kannada|tamil|telugu|bengali|marathi|gujarati|malayalam)/i.test(name)) return true;
+  // Microsoft natural voices (Edge)
+  if (/neerja|swara|heera|kavya|sapna|shruti|veena|lekha|priya|ananya|aditi|raveena|kalpana/.test(name)) return true;
+  // Generic female markers
+  if (/\bfemale\b|samantha|zira/.test(name)) return true;
+  return false;
 }
 
 function pickBest(list) {
   if (!list.length) return null;
+  // Priority: preferred Indian female → any non-male → first
   return (
     list.find((v) => isPreferredFemaleVoice(v) && !isMaleVoice(v)) ||
     list.find((v) => !isMaleVoice(v)) ||
@@ -40,33 +49,36 @@ function pickBest(list) {
 }
 
 function pickVoice(voices, langCode) {
-  if (!voices.length) return { voice: null, native: true };
+  if (!voices.length) return { voice: null, native: false };
   const targetLocale = normLang(LOCALE[langCode] || "en-IN");
-  const prefix = targetLocale.split("-")[0];
+  const prefix = targetLocale.split("-")[0]; // "hi", "kn", "ta", "te", "en"
 
+  // 1. Exact locale match (e.g. "hi-in")
   const exactMatches = voices.filter((v) => normLang(v.lang) === targetLocale);
   if (exactMatches.length) return { voice: pickBest(exactMatches), native: true };
 
-  const prefixMatches = voices.filter((v) => normLang(v.lang).startsWith(prefix));
+  // 2. Same language prefix (e.g. "hi-*")
+  const prefixMatches = voices.filter((v) => normLang(v.lang).startsWith(prefix + "-") || normLang(v.lang) === prefix);
   if (prefixMatches.length) return { voice: pickBest(prefixMatches), native: true };
 
-  const localEnIn = voices.filter((v) => normLang(v.lang) === "en-in" && v.localService);
-  if (localEnIn.length) return { voice: pickBest(localEnIn), native: prefix === "en" };
-
-  const enIn = voices.filter((v) => normLang(v.lang) === "en-in");
-  if (enIn.length) return { voice: pickBest(enIn), native: prefix === "en" };
-
-  const enAny = voices.filter((v) => normLang(v.lang).startsWith("en"));
-  return { voice: pickBest(enAny) || voices[0], native: prefix === "en" };
+  // 3. No native voice found — return null voice so browser uses online cloud voice for the lang
+  //    DO NOT fall back to English voice here; we set u.lang and let the browser decide.
+  return { voice: null, native: false };
 }
 
-function pickLocalFallbackVoice(voices) {
-  const localEnIn = voices.filter((v) => normLang(v.lang) === "en-in" && v.localService);
-  if (localEnIn.length) return pickBest(localEnIn);
-  const localEn = voices.filter((v) => normLang(v.lang).startsWith("en") && v.localService);
-  if (localEn.length) return pickBest(localEn);
+function pickIndianFemaleEnVoice(voices) {
+  // Best Indian-accented English female for fallback narration
+  const enIn = voices.filter((v) => normLang(v.lang) === "en-in");
+  if (enIn.length) return pickBest(enIn) || enIn[0];
+  const enLocal = voices.filter((v) => normLang(v.lang).startsWith("en") && v.localService);
+  if (enLocal.length) return pickBest(enLocal);
   const enAny = voices.filter((v) => normLang(v.lang).startsWith("en"));
   return pickBest(enAny) || voices[0] || null;
+}
+
+// Keep for compatibility with old callers
+function pickLocalFallbackVoice(voices) {
+  return pickIndianFemaleEnVoice(voices);
 }
 
 export function useVoice(defaultLanguage = "en") {
@@ -194,35 +206,18 @@ export function useVoice(defaultLanguage = "en") {
       const targetLang = opts.lang || defaultLanguage;
       const customRate = opts.rate ?? rate;
       const allVoices = voices.length ? voices : synth.getVoices();
-      const { voice, native } = pickVoice(allVoices, targetLang);
+      const { voice } = pickVoice(allVoices, targetLang);
       const localFallbackVoice = pickLocalFallbackVoice(allVoices);
 
-      let spokenText = text;
-      let spokenLang = LOCALE[targetLang] || "en-IN";
-      let chosenVoice = voice;
+      // Always speak in the requested language — set lang on utterance so the browser
+      // uses its online/cloud voice (e.g. Google हिन्दी, Google Kannada) when no local
+      // voice pack is installed. Only fall back to English if the utterance actually fails.
+      const spokenText = text;
+      const spokenLang = LOCALE[targetLang] || "en-IN";
+      // Use matched voice if found, otherwise null = let browser pick the cloud voice for spokenLang
+      const chosenVoice = voice;
 
-      // If browser has no voice pack for regional script, use phonetic romanText (or fallbackText) on local en-IN voice so Hindi/regional speech still plays aloud!
-      if (!native && allVoices.length > 0 && targetLang !== "en") {
-        if (opts.romanText) {
-          spokenText = opts.romanText;
-          spokenLang = localFallbackVoice?.lang || "en-IN";
-          chosenVoice = localFallbackVoice;
-          setVoiceNotice(
-            `No ${LOCALE[targetLang]} voice pack on device — speaking phonetic ${targetLang.toUpperCase()} pronunciation.`
-          );
-        } else if (opts.fallbackText) {
-          spokenText = opts.fallbackText;
-          spokenLang = localFallbackVoice?.lang || "en-IN";
-          chosenVoice = localFallbackVoice;
-          setVoiceNotice(
-            `No ${LOCALE[targetLang]} voice pack installed — speaking fallback audio.`
-          );
-        } else {
-          setVoiceNotice("");
-        }
-      } else {
-        setVoiceNotice("");
-      }
+      setVoiceNotice("");
 
       setVoiceError("");
       stop();
@@ -246,9 +241,12 @@ export function useVoice(defaultLanguage = "en") {
           setActiveSentenceIdx(idx);
           const u = new SpeechSynthesisUtterance(sentences[idx]);
           u.lang = qLang;
+          // Only set explicit voice if one was found — leaving it null lets Chrome/Edge
+          // auto-select the best online cloud voice for the target language (e.g. Google हिन्दी)
           if (qVoice) u.voice = qVoice;
-          u.rate = customRate;
-          u.pitch = 1.0;
+          // Natural Indian female cadence: slightly slower + raised pitch
+          u.rate = Math.max(0.75, customRate * 0.92);
+          u.pitch = 1.08;
           u.volume = 1.0;
 
           let started = false;
@@ -256,11 +254,11 @@ export function useVoice(defaultLanguage = "en") {
           const triggerFallback = () => {
             if (fallbackTriggered || speakSessionRef.current !== sessionId) return;
             fallbackTriggered = true;
-            // If a remote regional voice (e.g. Google हिन्दी) failed offline, automatically retry with local phonetic/fallback voice!
+            // Regional cloud voice failed (offline / no pack) → retry with Indian-accented English
             const altText = opts.romanText || opts.fallbackText;
-            if (idx === 0 && altText && qVoice !== localFallbackVoice && localFallbackVoice) {
+            if (idx === 0 && altText && localFallbackVoice && qVoice !== localFallbackVoice) {
               synth.cancel();
-              setVoiceNotice("Regional cloud voice unavailable — switched to local audio fallback.");
+              setVoiceNotice("Regional voice unavailable — using Indian English audio fallback.");
               setTimeout(() => {
                 if (speakSessionRef.current === sessionId) {
                   runQueue(altText, localFallbackVoice.lang || "en-IN", localFallbackVoice);
@@ -273,11 +271,12 @@ export function useVoice(defaultLanguage = "en") {
             setActiveSentenceIdx(-1);
           };
 
+          // Give browser 2 s to start cloud voice (regional voices load slower than local ones)
           const startGuard = setTimeout(() => {
             if (!started && speakSessionRef.current === sessionId) {
               triggerFallback();
             }
-          }, 1100);
+          }, 2000);
 
           u.onstart = () => {
             started = true;
