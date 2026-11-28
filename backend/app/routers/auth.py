@@ -157,6 +157,12 @@ def login(req: LoginRequest, request: Request):
             "name": match["name"],
         })
         store.record_audit(match["id"], "patient", "LOGIN", match["id"], "Patient portal")
+        from app.services import care_plan as cp_svc
+        patient_payload = dict(match)
+        if not patient_payload.get("last_care_plan"):
+            patient_payload["last_care_plan"] = cp_svc.generate_care_plan(
+                match, match.get("risk") or {"level": "green", "reason_codes": [], "next_visit_days": 7}, req.language
+            )
         asha_public = {k: v for k, v in STAFF_ACCOUNTS["asha"].items() if k != "pin_hash"}
         return {
             "authenticated": True,
@@ -167,7 +173,7 @@ def login(req: LoginRequest, request: Request):
                 "village": match.get("village", ""),
                 "phone": match.get("phone", ""),
             },
-            "patient": match,
+            "patient": patient_payload,
             "asha_contact": asha_public,
             "language": req.language,
             "token": token,

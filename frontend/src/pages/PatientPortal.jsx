@@ -135,7 +135,7 @@ export default function PatientPortal({
         </div>
 
         <p className="briefing-text-hero">
-          {guidance || rx?.referral || `${t("nextScheduled")}: ${patient.next_visit}`}
+          {guidance || carePlan?.referral_urgency || `${t("nextScheduled")}: ${patient.next_visit}`}
         </p>
 
         <div className="briefing-player-bar">
@@ -261,8 +261,7 @@ export default function PatientPortal({
               <h2>{t("portalAskAsha")}</h2>
               <button
                 type="button"
-                className={`mic-btn${voice.listening ? " recording" : ""}`}
-                style={{ padding: "7px 14px", fontSize: "0.82rem" }}
+                className={`btn btn-sm${voice.listening ? " btn-danger" : ""}`}
                 onClick={() =>
                   voice.listen({
                     lang: language,
