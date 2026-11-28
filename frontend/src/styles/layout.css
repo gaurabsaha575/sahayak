@@ -49,6 +49,19 @@
   }
 }
 
+/* ── Contact grid ─────────────────────────────────────────────── */
+.contact-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-5);
+}
+@media (min-width: 900px) {
+  .contact-grid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.95fr);
+    align-items: start;
+  }
+}
+
 /* ── Quick actions bar ────────────────────────────────────────── */
 .quick-actions {
   display: flex;

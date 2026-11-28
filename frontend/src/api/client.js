@@ -173,6 +173,15 @@ export const updateDoctorQueueItem = (assignmentId, payload) =>
 export const saveDoctorPrescription = (patientId, payload) =>
   req(`/doctors/patient/${patientId}/prescribe`, { method: "POST", body: payload });
 
+// Contact & Admin Inbox / Directory
+export const sendContactMessage = (payload) =>
+  req("/contact", { method: "POST", body: payload });
+export const getMyContactMessages = () => req("/contact/mine");
+export const getAdminMessages = () => req("/supervisor/messages");
+export const resolveAdminMessage = (msgId, reply = "") =>
+  req(`/supervisor/messages/${msgId}/resolve`, { method: "POST", body: { reply } });
+export const getAdminAccounts = () => req("/supervisor/accounts");
+
 export async function downloadRchCsv() {
   const token = getAuthToken();
   const res = await fetch("/api/supervisor/export", {

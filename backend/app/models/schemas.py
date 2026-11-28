@@ -141,3 +141,15 @@ class SyncOperation(BaseModel):
 
 class SyncBatchRequest(BaseModel):
     operations: list[SyncOperation] = Field(default_factory=list)
+
+
+class ContactMessageRequest(BaseModel):
+    subject: str = Field(..., min_length=2, max_length=140)
+    category: str = Field(default="general", max_length=40)
+    priority: str = Field(default="normal", max_length=20)
+    message: str = Field(..., min_length=4, max_length=2000)
+    reply_email: str = Field(default="", max_length=120)
+
+
+class ContactResolveRequest(BaseModel):
+    reply: str = Field(default="", max_length=1000)

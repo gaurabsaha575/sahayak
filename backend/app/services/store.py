@@ -166,6 +166,7 @@ class Store:
         self.doctors: dict[str, dict] = {}
         self.staff_users: dict[str, dict] = {}
         self.doctor_queue: list[dict] = []
+        self.contact_messages: list[dict] = []
         self.audit_log: list[dict] = []
         self.processed_ops: dict[str, dict] = {}
         self.last_synced_at: str = _now_iso()
@@ -233,6 +234,7 @@ class Store:
             "doctors": self.doctors,
             "staff_users": self.staff_users,
             "doctor_queue": self.doctor_queue,
+            "contact_messages": self.contact_messages,
             "audit_log": self.audit_log[-500:],
             "processed_ops": self.processed_ops,
             "last_synced_at": self.last_synced_at,
@@ -249,6 +251,7 @@ class Store:
             self.doctors = raw.get("doctors") or _seed_doctors()
             self.staff_users = raw.get("staff_users") or _seed_staff_users()
             self.doctor_queue = raw.get("doctor_queue", [])
+            self.contact_messages = raw.get("contact_messages", [])
             self.audit_log = raw.get("audit_log", [])
             self.processed_ops = raw.get("processed_ops", {})
             self.last_synced_at = raw.get("last_synced_at") or _now_iso()
@@ -265,6 +268,7 @@ class Store:
         self.doctors = _seed_doctors()
         self.staff_users = _seed_staff_users()
         self.doctor_queue = []
+        self.contact_messages = []
         self.audit_log = []
         self.processed_ops = {}
         # Demo history so the monthly summary has numbers. Clearly synthetic.
@@ -969,6 +973,109 @@ class Store:
         self._sync_latest_prescription_to_patient(entry)
         self._save()
         return entry
+
+    # -- contact messages / support mail
+    def add_contact_message(
+        self,
+        *,
+        sender_id: str,
+        sahayak_id: str,
+        sender_name: str,
+        sender_role: str,
+        sender_email: str,
+        sender_phone: str,
+        subject: str,
+        category: str,
+        priority: str,
+        message: str,
+    ) -> dict:
+        entry = {
+            "id": self._next_id("msg"),
+            "sender_id": sender_id,
+            "sahayak_id": sahayak_id,
+            "sender_name": sender_name,
+            "sender_role": sender_role,
+            "sender_email": sender_email,
+            "sender_phone": sender_phone,
+            "subject": subject.strip(),
+            "category": category.strip().lower() or "general",
+            "priority": priority.strip().lower() if priority in ("normal", "urgent") else "normal",
+            "message": message.strip(),
+            "status": "open",
+            "admin_reply": "",
+            "resolved_by": "",
+            "resolved_at": "",
+            "created_at": _now_iso(),
+        }
+        self.contact_messages.append(entry)
+        self._save()
+        return entry
+
+    def list_contact_messages(self, sender_id: str | None = None) -> list[dict]:
+        items = list(self.contact_messages)
+        if sender_id:
+            sid_low = sender_id.lower()
+            items = [
+                m for m in items
+                if (m.get("sender_id") or "").lower() == sid_low
+                or (m.get("sahayak_id") or "").lower() == sid_low
+            ]
+        return sorted(
+            items,
+            key=lambda m: (0 if m.get("status") == "open" else 1, m.get("created_at", "")),
+            reverse=False,
+        ) if not sender_id else sorted(items, key=lambda m: m.get("created_at", ""), reverse=True)
+
+    def resolve_contact_message(self, msg_id: str, reply: str = "", resolved_by: str = "Admin") -> dict | None:
+        for m in self.contact_messages:
+            if m["id"] == msg_id:
+                m["status"] = "resolved"
+                if reply.strip():
+                    m["admin_reply"] = reply.strip()
+                m["resolved_by"] = resolved_by
+                m["resolved_at"] = _now_iso()
+                self._save()
+                return m
+        return None
+
+    # -- registered accounts directory (Admin view)
+    def list_all_accounts(self) -> list[dict]:
+        accounts: list[dict] = []
+        for d in self.doctors.values():
+            accounts.append({
+                "sahayak_id": d.get("sahayak_id", ""),
+                "role": "doctor",
+                "name": d.get("name", ""),
+                "email": d.get("email", ""),
+                "phone": d.get("phone", ""),
+                "detail": " · ".join(filter(None, [d.get("specialty"), d.get("hospital")])),
+                "auth_method": "Google" if d.get("google_sub") else "PIN",
+                "created_at": d.get("created_at", ""),
+            })
+        for s in self.staff_users.values():
+            accounts.append({
+                "sahayak_id": s.get("sahayak_id", ""),
+                "role": s.get("role", "asha"),
+                "name": s.get("name", ""),
+                "email": s.get("email", ""),
+                "phone": s.get("phone", ""),
+                "detail": s.get("hospital", "Hosahalli Block PHC"),
+                "auth_method": "Google" if s.get("google_sub") else "PIN",
+                "created_at": s.get("created_at", ""),
+            })
+        for p in self.patients.values():
+            accounts.append({
+                "sahayak_id": p.get("sahayak_id") or p.get("id", ""),
+                "role": "patient",
+                "name": p.get("name", ""),
+                "email": p.get("email", ""),
+                "phone": p.get("phone", ""),
+                "detail": " · ".join(filter(None, [p.get("village"), p.get("category")])),
+                "auth_method": "Google" if p.get("google_sub") else "OTP / PIN",
+                "created_at": p.get("created_at") or p.get("last_visit", ""),
+            })
+        role_order = {"doctor": 0, "asha": 1, "supervisor": 2, "patient": 3}
+        return sorted(accounts, key=lambda a: (role_order.get(a["role"], 9), a["sahayak_id"]))
 
 
 store = Store(persist_path=_default_persist_path())

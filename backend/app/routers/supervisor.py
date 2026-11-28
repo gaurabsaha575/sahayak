@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import Response
 
-from app.models.schemas import AlertActionRequest, SosReferralRequest
+from app.models.schemas import AlertActionRequest, ContactResolveRequest, SosReferralRequest
 from app.services import risk
 from app.services.security import get_current_user, require_supervisor
 from app.services.store import _today, store
@@ -148,6 +148,38 @@ def export_rch_csv(user: dict = Depends(require_supervisor)):
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="sahayak-rch-{_today().isoformat()}.csv"'},
     )
+
+
+@router.get("/messages")
+def list_contact_messages(user: dict = Depends(require_supervisor)):
+    msgs = sorted(
+        store.contact_messages,
+        key=lambda m: (0 if m.get("status") == "open" else 1, -(datetime.fromisoformat(m["created_at"]).timestamp() if m.get("created_at") else 0)),
+    )
+    return {"messages": msgs, "open_count": sum(1 for m in msgs if m.get("status") == "open")}
+
+
+@router.post("/messages/{msg_id}/resolve")
+def resolve_contact_message(
+    msg_id: str,
+    req: ContactResolveRequest | None = Body(default=None),
+    user: dict = Depends(require_supervisor),
+):
+    m = store.resolve_contact_message(
+        msg_id,
+        reply=req.reply if req else "",
+        resolved_by=user.get("name") or "PHC Admin",
+    )
+    if not m:
+        raise HTTPException(404, "Message not found")
+    store.record_audit(user["sub"], user["role"], "CONTACT_RESOLVED", msg_id, m.get("sahayak_id", ""))
+    return m
+
+
+@router.get("/accounts")
+def list_registered_accounts(user: dict = Depends(require_supervisor)):
+    accounts = store.list_all_accounts()
+    return {"accounts": accounts, "total": len(accounts)}
 
 
 @router.get("/rules")

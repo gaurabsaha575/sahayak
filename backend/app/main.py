@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.routers import auth, briefing, doctors, health, patients, supervisor, translator, visits
+from app.routers import auth, briefing, contact, doctors, health, patients, supervisor, translator, visits
 from app.services.security import validate_production_config
 
 validate_production_config(settings.demo_mode)
@@ -38,7 +38,7 @@ async def add_security_headers(request: Request, call_next):
     return response
 
 
-for r in (auth.router, health.router, patients.router, visits.router, briefing.router, supervisor.router, translator.router, doctors.router):
+for r in (auth.router, health.router, patients.router, visits.router, briefing.router, supervisor.router, translator.router, doctors.router, contact.router):
     app.include_router(r, prefix="/api")
 
 

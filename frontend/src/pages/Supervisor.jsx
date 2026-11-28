@@ -2,16 +2,20 @@ import { useEffect, useMemo, useState } from "react";
 import {
   deletePatient,
   downloadRchCsv,
+  getAdminAccounts,
+  getAdminMessages,
   getAlerts,
   getAuditLog,
   getPatients,
   getRules,
   getSummary,
   getTeam,
+  resolveAdminMessage,
   takeAction,
 } from "../api/client.js";
 import {
   IconCheck,
+  IconMail,
   IconMapPin,
   IconSearch,
   IconShieldAlert,
@@ -44,6 +48,13 @@ export default function Supervisor({
   const [team, setTeam]       = useState({ workers: [], villages: [] });
   const [audit, setAudit]     = useState([]);
   const [patients, setPatients] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [accounts, setAccounts] = useState([]);
+  const [msgFilter, setMsgFilter] = useState("open");
+  const [msgRoleFilter, setMsgRoleFilter] = useState("all");
+  const [msgReplies, setMsgReplies] = useState({});
+  const [acctRoleFilter, setAcctRoleFilter] = useState("all");
+  const [acctQuery, setAcctQuery] = useState("");
   const [filter, setFilter]   = useState("open");
   const [villageFilter, setVillageFilter] = useState("all");
   const [query, setQuery]     = useState("");
@@ -59,10 +70,14 @@ export default function Supervisor({
       getTeam().catch(() => ({ workers: [], villages: [] })),
       getAuditLog().catch(() => ({ entries: [] })),
       getPatients().catch(() => []),
-    ]).then(([a, s, r, tm, au, pts]) => {
+      getAdminMessages().catch(() => ({ messages: [] })),
+      getAdminAccounts().catch(() => ({ accounts: [] })),
+    ]).then(([a, s, r, tm, au, pts, msgs, accts]) => {
       setAlerts(a); setSum(s);
       setRules(r.rules || []); setTeam(tm);
       setAudit(au.entries || []); setPatients(pts || []);
+      setMessages(msgs?.messages || []);
+      setAccounts(accts?.accounts || []);
     }).catch((e) => setErr(e.message));
   };
 
@@ -95,6 +110,37 @@ export default function Supervisor({
   };
 
   const openCount = alerts.filter((a) => !a.action_taken).length;
+  const openMsgCount = messages.filter((m) => m.status === "open").length;
+
+  const handleResolveMsg = async (msgId) => {
+    const reply = (msgReplies[msgId] || "").trim();
+    try {
+      await resolveAdminMessage(msgId, reply);
+      setMsgReplies((prev) => ({ ...prev, [msgId]: "" }));
+      load();
+      showToast?.(t("adminMsgResolvedToast"));
+    } catch (e) {
+      setErr(e.message);
+    }
+  };
+
+  const filteredMessages = useMemo(() => {
+    return messages.filter((m) => {
+      if (msgFilter === "open" && m.status !== "open") return false;
+      if (msgFilter === "resolved" && m.status !== "resolved") return false;
+      if (msgRoleFilter !== "all" && m.sender_role !== msgRoleFilter) return false;
+      return true;
+    });
+  }, [messages, msgFilter, msgRoleFilter]);
+
+  const filteredAccounts = useMemo(() => {
+    const q = acctQuery.trim().toLowerCase();
+    return accounts.filter((a) => {
+      if (acctRoleFilter !== "all" && a.role !== acctRoleFilter) return false;
+      if (q && !`${a.sahayak_id} ${a.name} ${a.email} ${a.phone} ${a.detail}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [accounts, acctRoleFilter, acctQuery]);
 
   const filteredAlerts = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -109,6 +155,8 @@ export default function Supervisor({
 
   const SECTIONS = [
     ["alerts",   `${t("escalationAlerts")} (${openCount})`],
+    ["messages", `${t("adminInboxTab")} (${openMsgCount})`],
+    ["accounts", `${t("adminAccountsTab")} (${accounts.length})`],
     ["team",     `${t("ashaTeam")} (${team.workers?.length || 0})`],
     ["registry", `${t("tabPatients")} (${patients.length})`],
     ["audit",    `${t("auditLog")} (${audit.length})`],
@@ -419,6 +467,254 @@ export default function Supervisor({
               </table>
             </div>
           )}
+        </section>
+      )}
+
+      {/* ── Contact Messages / Inbox ── */}
+      {section === "messages" && (
+        <section className="card">
+          <div className="section-heading" style={{ marginBottom: 16 }}>
+            <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <IconMail size={20} /> {t("adminInboxTitle")} ({openMsgCount} {t("open")})
+            </h2>
+            <div className="chip-row">
+              {[["open", t("open")], ["resolved", t("resolved")], ["all", t("filterAll")]].map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  className={`filter-chip${msgFilter === k ? " active" : ""}`}
+                  onClick={() => setMsgFilter(k)}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="chip-row" style={{ marginBottom: 16 }}>
+            {[
+              ["all", t("filterAll")],
+              ["doctor", t("roleDoctor")],
+              ["asha", t("roleAshaOnly")],
+              ["patient", t("rolePatient")],
+            ].map(([rk, rl]) => (
+              <button
+                key={rk}
+                type="button"
+                className={`filter-chip${msgRoleFilter === rk ? " active" : ""}`}
+                onClick={() => setMsgRoleFilter(rk)}
+              >
+                {rl}
+              </button>
+            ))}
+          </div>
+
+          {filteredMessages.length === 0 ? (
+            <div className="empty-state">
+              <div className="empty-state-icon"><IconMail size={24} /></div>
+              <p className="muted" style={{ margin: 0 }}>{t("adminNoMessages")}</p>
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {filteredMessages.map((m) => {
+                const isResolved = m.status === "resolved";
+                const roleTagColor =
+                  m.sender_role === "doctor" ? "#0369a1"
+                  : m.sender_role === "asha" ? "#0b6e5d"
+                  : "#7c3aed";
+                return (
+                  <article
+                    key={m.id}
+                    className={`alert-card${isResolved ? " action-taken" : ""}`}
+                    style={{
+                      flexDirection: "column",
+                      gap: 10,
+                      borderLeftColor: isResolved ? "var(--color-green)" : m.priority === "urgent" ? "var(--color-red)" : roleTagColor,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, flexWrap: "wrap", width: "100%" }}>
+                      <div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+                          <strong style={{ fontSize: "1.02rem" }}>{m.subject}</strong>
+                          <span
+                            className="status-tag"
+                            style={{ background: `${roleTagColor}18`, color: roleTagColor, borderColor: `${roleTagColor}44`, textTransform: "capitalize" }}
+                          >
+                            {m.sender_role}
+                          </span>
+                          {m.sahayak_id && (
+                            <span className="sahayak-id-tag" style={{ marginTop: 0 }}>{m.sahayak_id}</span>
+                          )}
+                          {m.priority === "urgent" && (
+                            <span className="status-tag urgent">{t("contactPriorityUrgent")}</span>
+                          )}
+                        </div>
+                        <div className="small muted">
+                          <strong>{m.sender_name}</strong>
+                          {m.sender_email ? (
+                            <> · <a href={`mailto:${m.sender_email}`}>{m.sender_email}</a></>
+                          ) : null}
+                          {m.sender_phone ? ` · ${m.sender_phone}` : ""}
+                          {" · "}
+                          {new Date(m.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                        </div>
+                      </div>
+                      <span className={`status-tag ${isResolved ? "green" : "warn"}`}>
+                        {isResolved ? t("resolved") : t("open")}
+                      </span>
+                    </div>
+
+                    <p style={{ margin: 0, whiteSpace: "pre-wrap", fontSize: "0.94rem", color: "var(--ink-secondary)", lineHeight: 1.55 }}>
+                      {m.message}
+                    </p>
+
+                    {isResolved ? (
+                      m.admin_reply && (
+                        <div
+                          style={{
+                            width: "100%",
+                            padding: "10px 12px",
+                            borderRadius: 8,
+                            background: "var(--color-green-bg)",
+                            border: "1px solid var(--color-green-border)",
+                            color: "var(--color-green-text)",
+                            fontSize: "0.85rem",
+                          }}
+                        >
+                          <strong>{t("contactAdminReplyLabel")}:</strong> {m.admin_reply}
+                        </div>
+                      )
+                    ) : (
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", width: "100%", marginTop: 4 }}>
+                        <input
+                          className="input-clinical"
+                          style={{ flex: 1, minWidth: 220, minHeight: 40 }}
+                          value={msgReplies[m.id] || ""}
+                          onChange={(e) => setMsgReplies((prev) => ({ ...prev, [m.id]: e.target.value }))}
+                          placeholder={t("adminReplyPlaceholder")}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => handleResolveMsg(m.id)}
+                        >
+                          <IconCheck size={14} /> {t("adminReplyResolveBtn")}
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ── Registered Accounts & Sahayak IDs Directory ── */}
+      {section === "accounts" && (
+        <section className="card">
+          <div className="section-heading" style={{ marginBottom: 16 }}>
+            <div>
+              <h2 style={{ margin: "0 0 4px" }}>{t("adminAccountsTitle")} ({filteredAccounts.length})</h2>
+              <p className="small muted" style={{ margin: 0 }}>{t("adminAccountsSubtitle")}</p>
+            </div>
+          </div>
+
+          <div className="filter-bar" style={{ marginBottom: 16 }}>
+            <div className="search-box" style={{ flex: 1, minWidth: 220 }}>
+              <IconSearch size={16} />
+              <input
+                className="input-clinical search-input"
+                value={acctQuery}
+                onChange={(e) => setAcctQuery(e.target.value)}
+                placeholder={t("adminAccountsSearchPlaceholder")}
+              />
+            </div>
+            <div className="chip-row">
+              {[
+                ["all", t("filterAll")],
+                ["doctor", t("roleDoctor")],
+                ["asha", t("roleAshaOnly")],
+                ["patient", t("rolePatient")],
+                ["supervisor", t("roleAdmin")],
+              ].map(([rk, rl]) => (
+                <button
+                  key={rk}
+                  type="button"
+                  className={`filter-chip${acctRoleFilter === rk ? " active" : ""}`}
+                  onClick={() => setAcctRoleFilter(rk)}
+                >
+                  {rl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>{t("adminColSahayakId")}</th>
+                  <th>{t("adminColRole")}</th>
+                  <th>{t("adminColName")}</th>
+                  <th>{t("adminColEmail")}</th>
+                  <th>{t("phoneNum")}</th>
+                  <th>{t("adminColAuth")}</th>
+                  <th>{t("adminColDetail")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredAccounts.map((a) => {
+                  const roleColor =
+                    a.role === "doctor" ? "#0369a1"
+                    : a.role === "asha" ? "#0b6e5d"
+                    : a.role === "supervisor" ? "#b45309"
+                    : "#7c3aed";
+                  return (
+                    <tr key={`${a.role}-${a.sahayak_id}`}>
+                      <td>
+                        <button
+                          type="button"
+                          className="sahayak-id-tag"
+                          style={{ marginTop: 0, cursor: "pointer" }}
+                          title="Copy Sahayak ID"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(a.sahayak_id);
+                            showToast?.(`${a.sahayak_id} copied`);
+                          }}
+                        >
+                          {a.sahayak_id}
+                        </button>
+                      </td>
+                      <td>
+                        <span
+                          className="status-tag"
+                          style={{ background: `${roleColor}18`, color: roleColor, borderColor: `${roleColor}44`, textTransform: "capitalize" }}
+                        >
+                          {a.role}
+                        </span>
+                      </td>
+                      <td><strong>{a.name}</strong></td>
+                      <td>
+                        {a.email ? (
+                          <a href={`mailto:${a.email}`} style={{ fontWeight: 500 }}>{a.email}</a>
+                        ) : (
+                          <span className="muted small">—</span>
+                        )}
+                      </td>
+                      <td className="small">{a.phone || "—"}</td>
+                      <td>
+                        <span className={`status-tag ${a.auth_method === "Google" ? "green" : ""}`}>
+                          {a.auth_method}
+                        </span>
+                      </td>
+                      <td className="small muted">{a.detail || "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
       )}
 

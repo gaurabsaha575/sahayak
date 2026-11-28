@@ -12,6 +12,7 @@ import {
   BrandLogo,
   IconGlobe,
   IconLanguages,
+  IconMail,
   IconMic,
   IconShieldAlert,
   IconStethoscope,
@@ -22,6 +23,7 @@ import SosModal from "./components/SosModal.jsx";
 import { useVoice } from "./hooks/useVoice.js";
 import { LANG_NAMES, useT } from "./i18n/translations.js";
 import Briefing from "./pages/Briefing.jsx";
+import Contact from "./pages/Contact.jsx";
 import DoctorPanel from "./pages/DoctorPanel.jsx";
 import Login from "./pages/Login.jsx";
 import PatientPortal from "./pages/PatientPortal.jsx";
@@ -67,11 +69,13 @@ export default function App() {
     ? [
         { id: "doctor", label: t("tabDoctorQueue"), Icon: IconStethoscope },
         { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
+        { id: "contact", label: t("tabContact"), Icon: IconMail },
       ]
     : isPatientRole
     ? [
         { id: "patient", label: t("tabMyHealth"), Icon: IconUsers },
         { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
+        { id: "contact", label: t("tabContact"), Icon: IconMail },
       ]
     : [
         ...(isSupervisor ? [{ id: "supervisor", label: t("tabSupervisor"), Icon: IconShieldAlert }] : []),
@@ -79,6 +83,7 @@ export default function App() {
         { id: "visit", label: t("tabVisit"), Icon: IconMic },
         { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
         { id: "patients", label: t("tabPatients"), Icon: IconUsers },
+        ...(!isSupervisor ? [{ id: "contact", label: t("tabContact"), Icon: IconMail }] : []),
       ];
 
   const showToast = useCallback((msg) => {
@@ -343,6 +348,8 @@ export default function App() {
         {isPatientRole ? (
           tab === "translator" ? (
             <Translator language={language} voice={voice} />
+          ) : tab === "contact" ? (
+            <Contact user={session.user} language={language} showToast={showToast} />
           ) : (
             <PatientPortal
               initialPatient={session.patient}
@@ -356,6 +363,8 @@ export default function App() {
         ) : isDoctorRole ? (
           tab === "translator" ? (
             <Translator language={language} voice={voice} />
+          ) : tab === "contact" ? (
+            <Contact user={session.user} language={language} showToast={showToast} />
           ) : (
             <DoctorPanel
               user={session.user}
@@ -418,6 +427,9 @@ export default function App() {
                 onStartVisit={handleStartVisit}
                 showToast={showToast}
               />
+            )}
+            {tab === "contact" && !isSupervisor && (
+              <Contact user={session.user} language={language} showToast={showToast} />
             )}
           </>
         )}
