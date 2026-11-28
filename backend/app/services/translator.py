@@ -1,9 +1,24 @@
 """Bidirectional clinical phrase & sentence translator for ASHA worker <-> Patient communication."""
+import asyncio
 import json
 import urllib.parse
 import urllib.request
 
+try:
+    import edge_tts
+except ImportError:  # pragma: no cover - optional at local dev before pip install
+    edge_tts = None
+
 from app.services.i18n import SUPPORTED_LANGUAGES
+
+# Best-in-class Microsoft Azure Neural Indian Female Voices (natural, warm, human-like)
+NEURAL_FEMALE_VOICES = {
+    "en": "en-IN-NeerjaNeural",
+    "hi": "hi-IN-SwaraNeural",
+    "kn": "kn-IN-SapnaNeural",
+    "ta": "ta-IN-PallaviNeural",
+    "te": "te-IN-ShrutiNeural",
+}
 
 LANGUAGE_META = {
     "en": {"name": "English", "native": "English", "locale": "en-IN"},
@@ -335,3 +350,34 @@ def synthesize_tts(text: str, lang: str = "en") -> bytes | None:
             return None
         audio_parts.append(part_bytes)
     return b"".join(audio_parts)
+
+
+async def synthesize_tts_async(text: str, lang: str = "en") -> bytes | None:
+    """
+    Generate studio-quality, human-like Indian female neural speech via edge-tts
+    (NeerjaNeural for en-IN, SwaraNeural for hi, SapnaNeural for kn, PallaviNeural for ta, ShrutiNeural for te).
+    Falls back to Google translate_tts if edge-tts is unavailable or fails.
+    """
+    clean = " ".join((text or "").split())
+    if not clean:
+        return None
+
+    if edge_tts is not None:
+        voice = NEURAL_FEMALE_VOICES.get(lang, NEURAL_FEMALE_VOICES["en"])
+        try:
+            communicate = edge_tts.Communicate(
+                clean,
+                voice=voice,
+                rate="-3%",
+                pitch="+2Hz",
+            )
+            buf = bytearray()
+            async for chunk in communicate.stream():
+                if chunk.get("type") == "audio" and chunk.get("data"):
+                    buf.extend(chunk["data"])
+            if len(buf) > 100:
+                return bytes(buf)
+        except Exception:
+            pass
+
+    return await asyncio.to_thread(synthesize_tts, clean, lang)

@@ -14,6 +14,7 @@ import {
   IconLanguages,
   IconMic,
   IconShieldAlert,
+  IconStethoscope,
   IconSun,
   IconUsers,
 } from "./components/Icons.jsx";
@@ -62,13 +63,23 @@ export default function App() {
   const isDoctorRole = userRole === "doctor";
   const isSupervisor = userRole === "supervisor";
 
-  const TABS = [
-    ...(isSupervisor ? [{ id: "supervisor", label: t("tabSupervisor"), Icon: IconShieldAlert }] : []),
-    { id: "briefing", label: t("tabBriefing"), Icon: IconSun },
-    { id: "visit", label: t("tabVisit"), Icon: IconMic },
-    { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
-    { id: "patients", label: t("tabPatients"), Icon: IconUsers },
-  ];
+  const TABS = isDoctorRole
+    ? [
+        { id: "doctor", label: t("tabDoctorQueue"), Icon: IconStethoscope },
+        { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
+      ]
+    : isPatientRole
+    ? [
+        { id: "patient", label: t("tabMyHealth"), Icon: IconUsers },
+        { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
+      ]
+    : [
+        ...(isSupervisor ? [{ id: "supervisor", label: t("tabSupervisor"), Icon: IconShieldAlert }] : []),
+        { id: "briefing", label: t("tabBriefing"), Icon: IconSun },
+        { id: "visit", label: t("tabVisit"), Icon: IconMic },
+        { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
+        { id: "patients", label: t("tabPatients"), Icon: IconUsers },
+      ];
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -156,7 +167,10 @@ export default function App() {
     setAuthSession(authRes);
     setSession(authRes);
     if (authRes?.language) setLanguage(authRes.language);
-    if (authRes?.user?.role === "supervisor") setTab("supervisor");
+    const role = authRes?.user?.role;
+    if (role === "supervisor") setTab("supervisor");
+    else if (role === "doctor") setTab("doctor");
+    else if (role === "patient") setTab("patient");
     else setTab("briefing");
   };
 
@@ -302,49 +316,55 @@ export default function App() {
           </div>
         </div>
 
-        {!isPatientRole && !isDoctorRole && (
-          <div className="desktop-nav-wrap">
-            <nav className="desktop-nav" aria-label="Primary Navigation">
-              {TABS.map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className={`nav-tab${tab === id ? " active" : ""}`}
-                  onClick={() => setTab(id)}
-                >
-                  <Icon size={17} />
-                  <span>{label}</span>
-                  {id === "patients" && patients.length > 0 && (
-                    <span className="nav-count">{patients.length}</span>
-                  )}
-                  {id === "supervisor" && openAlertsCount > 0 && (
-                    <span className="nav-count alert">{openAlertsCount}</span>
-                  )}
-                </button>
-              ))}
-            </nav>
-          </div>
-        )}
+        <div className="desktop-nav-wrap">
+          <nav className="desktop-nav" aria-label="Primary Navigation">
+            {TABS.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                className={`nav-tab${tab === id ? " active" : ""}`}
+                onClick={() => setTab(id)}
+              >
+                <Icon size={17} />
+                <span>{label}</span>
+                {id === "patients" && patients.length > 0 && (
+                  <span className="nav-count">{patients.length}</span>
+                )}
+                {id === "supervisor" && openAlertsCount > 0 && (
+                  <span className="nav-count alert">{openAlertsCount}</span>
+                )}
+              </button>
+            ))}
+          </nav>
+        </div>
       </header>
 
       <main className="workspace">
         {isPatientRole ? (
-          <PatientPortal
-            initialPatient={session.patient}
-            ashaContact={session.asha_contact}
-            language={language}
-            voice={voice}
-            onOpenSos={handleOpenSos}
-            showToast={showToast}
-          />
+          tab === "translator" ? (
+            <Translator language={language} voice={voice} />
+          ) : (
+            <PatientPortal
+              initialPatient={session.patient}
+              ashaContact={session.asha_contact}
+              language={language}
+              voice={voice}
+              onOpenSos={handleOpenSos}
+              showToast={showToast}
+            />
+          )
         ) : isDoctorRole ? (
-          <DoctorPanel
-            user={session.user}
-            language={language}
-            voice={voice}
-            refreshTick={refreshTick}
-            showToast={showToast}
-          />
+          tab === "translator" ? (
+            <Translator language={language} voice={voice} />
+          ) : (
+            <DoctorPanel
+              user={session.user}
+              language={language}
+              voice={voice}
+              refreshTick={refreshTick}
+              showToast={showToast}
+            />
+          )
         ) : (
           <>
             {tab === "briefing" && (
@@ -403,8 +423,7 @@ export default function App() {
         )}
       </main>
 
-      {!isPatientRole && !isDoctorRole && (
-        <nav className="bottom-nav" aria-label="Mobile Navigation">
+      <nav className="bottom-nav" aria-label="Mobile Navigation">
           {TABS.map(({ id, label, Icon }) => (
             <button
               key={id}
@@ -420,7 +439,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-      )}
 
       <DiagnosticsDrawer
         open={diagnosticsOpen}

@@ -186,8 +186,8 @@ export default function DoctorPanel({
       }
       showToast?.(
         nextStatus === "completed"
-          ? "Prescription saved & sent to patient portal"
-          : "Consultation updated"
+          ? t("docRxSentToast")
+          : t("docDraftSaved")
       );
       loadQueue();
       lookupPatientBySahayakId(selectedPatient.sahayak_id || selectedPatient.id)
@@ -215,7 +215,7 @@ export default function DoctorPanel({
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
           <div>
             <div className="briefing-kicker">
-              <IconStethoscope size={14} /> DOCTOR CONSULTATION PANEL
+              <IconStethoscope size={14} /> {t("docQueueTitle")}
             </div>
             <h1 style={{ margin: "6px 0 4px", fontSize: "clamp(1.35rem, 1rem + 1vw, 1.75rem)", color: "#fff" }}>
               {user?.name || "Doctor"}
@@ -247,8 +247,8 @@ export default function DoctorPanel({
               type="search"
               value={lookupQuery}
               onChange={(e) => setLookupQuery(e.target.value)}
-              placeholder="Enter Patient Sahayak ID (e.g. SHK-P-0001), name, or phone..."
-              aria-label="Lookup Patient by Sahayak ID"
+              placeholder={t("docLookupPlaceholder")}
+              aria-label={t("docLookupBtn")}
             />
           </div>
           <button
@@ -257,7 +257,7 @@ export default function DoctorPanel({
             style={{ background: "#064e41", border: "1px solid rgba(255,255,255,.3)" }}
             disabled={lookupBusy || !lookupQuery.trim()}
           >
-            {lookupBusy ? "Searching..." : "Open Medical Record"}
+            {lookupBusy ? t("syncing") : t("docLookupBtn")}
           </button>
         </form>
       </section>
@@ -265,19 +265,19 @@ export default function DoctorPanel({
       {/* KPI Strip */}
       <div className="kpi-row" style={{ marginBottom: 20 }}>
         <div className="kpi-card red">
-          <div className="kpi-label">Emergency Priority</div>
+          <div className="kpi-label">{t("docEmergencyCount")}</div>
           <div className="kpi-value">{counts.emergency_waiting ?? 0}</div>
         </div>
         <div className="kpi-card amber">
-          <div className="kpi-label">Waiting Queue</div>
+          <div className="kpi-label">{t("docWaitingCount")}</div>
           <div className="kpi-value">{counts.total_waiting ?? 0}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">In Consultation</div>
+          <div className="kpi-label">{t("docInConsultCount")}</div>
           <div className="kpi-value">{counts.in_consultation ?? 0}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Completed</div>
+          <div className="kpi-label">{t("docCompletedCount")}</div>
           <div className="kpi-value">{counts.completed ?? 0}</div>
         </div>
       </div>
@@ -293,30 +293,30 @@ export default function DoctorPanel({
         {/* Left: Priority Patient Queue */}
         <div>
           <div className="section-heading">
-            <h2>Patient Queue ({visibleQueue.length})</h2>
+            <h2>{t("docPriorityQueue")} ({visibleQueue.length})</h2>
             <div className="chip-row">
               <button
                 type="button"
                 className={`filter-chip${scope === "mine" ? " active" : ""}`}
                 onClick={() => setScope("mine")}
               >
-                My Specialty
+                {t("docMyPatients")}
               </button>
               <button
                 type="button"
                 className={`filter-chip${scope === "all" ? " active" : ""}`}
                 onClick={() => setScope("all")}
               >
-                All Hospital
+                {t("docAllPatients")}
               </button>
             </div>
           </div>
 
           <div className="chip-row" style={{ marginBottom: 14 }}>
             {[
-              ["all", "All"],
-              ["emergency", "Emergency First"],
-              ["routine", "Routine Visits"],
+              ["all", t("filterAll")],
+              ["emergency", t("docEmergencyBadge")],
+              ["routine", t("docRoutineBadge")],
             ].map(([val, label]) => (
               <button
                 key={val}
@@ -329,8 +329,8 @@ export default function DoctorPanel({
             ))}
             <span className="muted" style={{ padding: "0 2px" }}>|</span>
             {[
-              ["active", "Active"],
-              ["completed", "Completed"],
+              ["active", t("docWaitingCount")],
+              ["completed", t("docCompletedCount")],
             ].map(([val, label]) => (
               <button
                 key={val}
@@ -345,8 +345,8 @@ export default function DoctorPanel({
 
           {visibleQueue.length === 0 ? (
             <div className="card empty-state">
-              <h3>No patients in this queue</h3>
-              <p className="small muted">Use the Sahayak ID search above to pull up any patient record.</p>
+              <h3>{t("docNoPatients")}</h3>
+              <p className="small muted">{t("docSelectPrompt")}</p>
             </div>
           ) : (
             <div className="patient-list">
@@ -377,17 +377,17 @@ export default function DoctorPanel({
                             <span>{item.specialty}</span>
                           </div>
                           <div className="small muted" style={{ marginTop: 4 }}>
-                            Allotted: {formatTimestamp(item.created_at)}
+                            {t("docAllottedLabel")}: {formatTimestamp(item.created_at)}
                           </div>
                         </div>
 
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
                           {isEmergency ? (
                             <span className="status-tag red">
-                              <IconShieldAlert size={11} /> EMERGENCY
+                              <IconShieldAlert size={11} /> {t("docEmergencyBadge")}
                             </span>
                           ) : (
-                            <span className="status-tag green">ROUTINE</span>
+                            <span className="status-tag green">{t("docRoutineBadge")}</span>
                           )}
                           <span className="small muted" style={{ fontSize: "0.7rem", textTransform: "uppercase", fontWeight: 700 }}>
                             {item.status.replace("_", " ")}
@@ -512,17 +512,17 @@ export default function DoctorPanel({
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
                   <div className="vital-label" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <IconRx size={14} /> Doctor Consultation &amp; Prescription
+                    <IconRx size={14} /> {t("docConsultRxTitle")}
                   </div>
                   {activeAssignment && (
                     <span className={`status-tag ${activeAssignment.priority === "emergency" ? "red" : "green"}`}>
-                      {activeAssignment.priority.toUpperCase()}
+                      {activeAssignment.priority === "emergency" ? t("docEmergencyBadge") : t("docRoutineBadge")}
                     </span>
                   )}
                 </div>
                 {activeAssignment && (
                   <div className="small muted" style={{ marginBottom: 10 }}>
-                    Allotted: <strong>{formatTimestamp(activeAssignment.created_at)}</strong> · {activeAssignment.specialty}
+                    {t("docAllottedLabel")}: <strong>{formatTimestamp(activeAssignment.created_at)}</strong> · {activeAssignment.specialty}
                   </div>
                 )}
 
@@ -530,7 +530,7 @@ export default function DoctorPanel({
                 <div style={{ marginBottom: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                     <label htmlFor="doc-consult-note" className="small muted" style={{ marginBottom: 0 }}>
-                      Clinical Situation &amp; Assessment
+                      {t("docClinicalAssess")}
                     </label>
                     {voice && (
                       <button
@@ -539,14 +539,14 @@ export default function DoctorPanel({
                         onClick={() => toggleDictation("note")}
                       >
                         {voice.listening && dictatingField === "note" ? <IconStop size={13} /> : <IconMic size={13} />}
-                        {voice.listening && dictatingField === "note" ? "Stop" : "Speak"}
+                        {voice.listening && dictatingField === "note" ? t("docStopDictateBtn") : t("docSpeakBtn")}
                       </button>
                     )}
                   </div>
                   {voice?.listening && dictatingField === "note" && (
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                       <div className="mic-meter-wrap"><div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} /></div>
-                      <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>Listening...</span>
+                      <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>{t("listening")}</span>
                     </div>
                   )}
                   <textarea
@@ -555,7 +555,7 @@ export default function DoctorPanel({
                     style={{ minHeight: 80 }}
                     value={consultNote}
                     onChange={(e) => setConsultNote(e.target.value)}
-                    placeholder="Speak continuously or type clinical findings, vitals assessment, diagnosis..."
+                    placeholder={t("docAssessPlaceholder")}
                   />
                 </div>
 
@@ -563,7 +563,7 @@ export default function DoctorPanel({
                 <div style={{ marginBottom: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                     <label htmlFor="doc-rx-meds" className="small muted" style={{ marginBottom: 0 }}>
-                      Prescribed Medicines &amp; Dosage Instructions
+                      {t("docPrescribedMeds")}
                     </label>
                     {voice && (
                       <button
@@ -572,14 +572,14 @@ export default function DoctorPanel({
                         onClick={() => toggleDictation("meds")}
                       >
                         {voice.listening && dictatingField === "meds" ? <IconStop size={13} /> : <IconMic size={13} />}
-                        {voice.listening && dictatingField === "meds" ? "Stop" : "Speak Rx"}
+                        {voice.listening && dictatingField === "meds" ? t("docStopDictateBtn") : t("docSpeakRxBtn")}
                       </button>
                     )}
                   </div>
                   {voice?.listening && dictatingField === "meds" && (
                     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                       <div className="mic-meter-wrap"><div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} /></div>
-                      <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>Listening...</span>
+                      <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>{t("listening")}</span>
                     </div>
                   )}
                   <textarea
@@ -588,7 +588,7 @@ export default function DoctorPanel({
                     style={{ minHeight: 84 }}
                     value={prescribedMeds}
                     onChange={(e) => setPrescribedMeds(e.target.value)}
-                    placeholder="Speak continuously or type prescribed medicines, dosage, duration, and follow-up..."
+                    placeholder={t("docMedsPlaceholder")}
                   />
                 </div>
 
@@ -600,7 +600,7 @@ export default function DoctorPanel({
                       disabled={saveBusy}
                       onClick={() => handleSaveConsult("in_consultation")}
                     >
-                      Save Draft
+                      {t("docSaveDraft")}
                     </button>
                   )}
                   <button
@@ -609,7 +609,7 @@ export default function DoctorPanel({
                     disabled={saveBusy || (!consultNote.trim() && !prescribedMeds.trim())}
                     onClick={() => handleSaveConsult("completed")}
                   >
-                    <IconCheck size={15} /> {saveBusy ? "Saving..." : "Save & Send to Patient"}
+                    <IconCheck size={15} /> {saveBusy ? t("docSaving") : t("docSaveSendBtn")}
                   </button>
                 </div>
               </div>
@@ -617,10 +617,10 @@ export default function DoctorPanel({
               {/* Longitudinal Visit History */}
               <div style={{ marginTop: 18 }}>
                 <div className="vital-label" style={{ marginBottom: 8 }}>
-                  Medical &amp; ASHA Visit History ({(selectedPatient.visit_history || []).length})
+                  {t("docVisitHistory")} ({(selectedPatient.visit_history || []).length})
                 </div>
                 {(selectedPatient.visit_history || []).length === 0 ? (
-                  <p className="small muted">No recorded visits yet.</p>
+                  <p className="small muted">{t("docNoVisits")}</p>
                 ) : (
                   <div className="kv-list">
                     {selectedPatient.visit_history.map((v, idx) => (

@@ -22,8 +22,8 @@ def translate(req: TranslateRequest):
 
 
 @router.post("/tts")
-def tts(req: TtsRequest):
-    audio = translator.synthesize_tts(req.text, req.lang)
+async def tts(req: TtsRequest):
+    audio = await translator.synthesize_tts_async(req.text, req.lang)
     if not audio:
         raise HTTPException(503, "Cloud TTS unavailable")
     return Response(content=audio, media_type="audio/mpeg")

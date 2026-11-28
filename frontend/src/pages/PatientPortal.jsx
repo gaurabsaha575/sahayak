@@ -32,7 +32,33 @@ export default function PatientPortal({
   const [ironStatus, setIronStatus] = useState(null); // true | false | null
   const [voiceNote, setVoiceNote] = useState("");
   const [translatedNote, setTranslatedNote] = useState("");
+  const [translatedRx, setTranslatedRx] = useState({ note: "", meds: "" });
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const rxObj = patient?.latest_doctor_prescription;
+    if (!rxObj || language === "en") {
+      setTranslatedRx({
+        note: rxObj?.doctor_note || "",
+        meds: rxObj?.prescribed_medicines || "",
+      });
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      rxObj.doctor_note ? browserTranslate(rxObj.doctor_note, "en", language) : null,
+      rxObj.prescribed_medicines ? browserTranslate(rxObj.prescribed_medicines, "en", language) : null,
+    ]).then(([trNote, trMeds]) => {
+      if (cancelled) return;
+      setTranslatedRx({
+        note: trNote || rxObj.doctor_note || "",
+        meds: trMeds || rxObj.prescribed_medicines || "",
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [patient?.latest_doctor_prescription, language]);
 
   useEffect(() => {
     if (!initialPatient?.id) return;
@@ -320,7 +346,7 @@ export default function PatientPortal({
                     <IconRx size={19} />
                   </div>
                   <div>
-                    <h3 style={{ margin: 0, fontSize: "1.05rem" }}>Doctor Prescription &amp; Advice</h3>
+                    <h3 style={{ margin: 0, fontSize: "1.05rem" }}>{t("rxCardTitle")}</h3>
                     <div className="small muted">
                       {new Date(patient.latest_doctor_prescription.timestamp).toLocaleString("en-IN", {
                         day: "2-digit",
@@ -332,7 +358,7 @@ export default function PatientPortal({
                     </div>
                   </div>
                 </div>
-                <span className="status-tag green">DOCTOR VERIFIED</span>
+                <span className="status-tag green">{t("rxDoctorVerified")}</span>
               </div>
 
               <div
@@ -355,25 +381,25 @@ export default function PatientPortal({
                 </div>
                 {patient.latest_doctor_prescription.doctor_id && (
                   <div className="sahayak-id-tag" style={{ marginTop: 6 }}>
-                    Doctor ID: {patient.latest_doctor_prescription.doctor_id}
+                    {t("rxDoctorId")}: {patient.latest_doctor_prescription.doctor_id}
                   </div>
                 )}
               </div>
 
               {patient.latest_doctor_prescription.doctor_note && (
                 <div style={{ marginBottom: 12 }}>
-                  <div className="vital-label">Doctor Assessment</div>
+                  <div className="vital-label">{t("rxDoctorAssessment")}</div>
                   <p style={{ margin: "4px 0 0", fontSize: "0.95rem", lineHeight: 1.55 }}>
-                    {patient.latest_doctor_prescription.doctor_note}
+                    {translatedRx.note || patient.latest_doctor_prescription.doctor_note}
                   </p>
                 </div>
               )}
 
               {patient.latest_doctor_prescription.prescribed_medicines && (
                 <div className="rx-med-card" style={{ marginBottom: 12 }}>
-                  <div className="vital-label">Prescribed Medicines &amp; Dosage</div>
+                  <div className="vital-label">{t("rxPrescribedMeds")}</div>
                   <p style={{ margin: "4px 0 0", fontWeight: 600, fontSize: "0.95rem", whiteSpace: "pre-line" }}>
-                    {patient.latest_doctor_prescription.prescribed_medicines}
+                    {translatedRx.meds || patient.latest_doctor_prescription.prescribed_medicines}
                   </p>
                 </div>
               )}
@@ -383,7 +409,9 @@ export default function PatientPortal({
                 className="btn btn-secondary btn-sm"
                 onClick={() => {
                   const rxObj = patient.latest_doctor_prescription;
-                  const txt = `Prescription from ${rxObj.doctor_name}, ${rxObj.specialty}. ${rxObj.doctor_note || ""}. Medicines: ${rxObj.prescribed_medicines || "None"}`;
+                  const noteTxt = translatedRx.note || rxObj.doctor_note || "";
+                  const medsTxt = translatedRx.meds || rxObj.prescribed_medicines || "";
+                  const txt = `${rxObj.doctor_name}, ${rxObj.specialty}. ${noteTxt}. ${medsTxt}`;
                   voice?.speaking
                     ? voice.stop()
                     : voice?.speak(txt, { lang: language, fallbackText: txt });
