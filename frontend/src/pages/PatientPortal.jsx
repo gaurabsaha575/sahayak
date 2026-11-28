@@ -3,13 +3,16 @@ import { browserTranslate, checkinPatient, getPatient, previewCarePlan, translat
 import CarePlanCard from "../components/CarePlanCard.jsx";
 import {
   IconCheck,
+  IconMapPin,
   IconMic,
   IconPhone,
   IconRx,
   IconShieldAlert,
   IconStop,
   IconStethoscope,
+  IconUsers,
   IconVolume,
+  IconX,
 } from "../components/Icons.jsx";
 import RiskBadge from "../components/RiskBadge.jsx";
 import { useT } from "../i18n/translations.js";
@@ -29,7 +32,7 @@ export default function PatientPortal({
   const [carePlan, setCarePlan] = useState(initialPatient?.last_care_plan || null);
   const [guidance, setGuidance] = useState("");
   const [selectedSym, setSelectedSym] = useState([]);
-  const [ironStatus, setIronStatus] = useState(null); // true | false | null
+  const [ironStatus, setIronStatus] = useState(null);
   const [voiceNote, setVoiceNote] = useState("");
   const [translatedNote, setTranslatedNote] = useState("");
   const [translatedRx, setTranslatedRx] = useState({ note: "", meds: "" });
@@ -137,102 +140,118 @@ export default function PatientPortal({
   const sendMessageToAsha = async () => {
     if (!voiceNote.trim()) return;
     try {
-      // Try browser-side translation first (more reliable, no backend network dependency)
       const browserResult = await browserTranslate(voiceNote, language, "en");
       if (browserResult) {
         setTranslatedNote(browserResult);
-        showToast?.("Message ready for ASHA worker");
+        showToast?.(t("portalMsgReady"));
         return;
       }
-      // Fallback to backend
       const tr = await translateText(voiceNote, language, "en");
       setTranslatedNote(tr.translated);
-      showToast?.("Message ready for ASHA worker");
+      showToast?.(t("portalMsgReady"));
     } catch {
       setTranslatedNote(voiceNote);
     }
   };
 
   return (
-    <div>
-      {/* Patient Hero Status Studio */}
-      <section className="briefing-studio" style={{ marginBottom: 20 }}>
-        <div className="briefing-studio-head">
-          <div>
-            <div className="briefing-kicker" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span>{t("portalWelcome")}, {patient.name} · {patient.village}</span>
-              {patient.sahayak_id && (
-                <span className="sahayak-id-tag light" style={{ marginTop: 0, padding: "2px 8px", fontSize: "0.72rem" }}>
-                  {patient.sahayak_id}
-                </span>
-              )}
+    <div className="pat-shell">
+      {/* ── Enterprise Patient Health Header ──────────────────────── */}
+      <header className="pat-header">
+        <div className="pat-header-top">
+          <div className="pat-identity">
+            <div className="pat-avatar">
+              <IconUsers size={22} />
             </div>
-            <h1 style={{ margin: "6px 0 0", fontSize: "clamp(1.3rem, 1rem + 1vw, 1.65rem)", color: "#fff" }}>
-              {t("portalMyStatus")}
-            </h1>
+            <div>
+              <div className="pat-kicker">
+                <span>{t("portalWelcome")}, {patient.name}</span>
+                {patient.village && (
+                  <span className="pat-village">
+                    <IconMapPin size={12} /> {patient.village}
+                  </span>
+                )}
+                {patient.sahayak_id && (
+                  <span className="sahayak-id-tag">{patient.sahayak_id}</span>
+                )}
+              </div>
+              <h1 className="pat-title">{t("portalMyStatus")}</h1>
+            </div>
           </div>
+
           <RiskBadge level={level} language={language} />
         </div>
 
-        <p className="briefing-text-hero">
+        <p className="pat-guidance-text">
           {guidance || carePlan?.referral_urgency || `${t("nextScheduled")}: ${patient.next_visit}`}
         </p>
 
-        <div className="briefing-player-bar">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className={`audio-btn${voice.speaking ? " playing" : ""}`}
-              onClick={() => (voice.speaking ? voice.stop() : readStatusAloud())}
-            >
-              {voice.speaking ? <IconStop size={14} /> : <IconVolume size={17} />}
-              {voice.speaking ? t("stopAudio") : t("portalReadSummary")}
-            </button>
-
-            <a
-              className="btn btn-secondary btn-sm"
-              href={`tel:${(ashaContact?.phone || "+919845010001").replace(/\s+/g, "")}`}
-            >
-              <IconPhone size={14} /> {t("portalCallAsha")}
-            </a>
-
-            <button
-              type="button"
-              className="btn-sos"
-              style={{ height: 34, padding: "0 12px" }}
-              onClick={() => onOpenSos?.(patient)}
-            >
-              <IconShieldAlert size={15} /> {t("portalEmergency")}
-            </button>
+        {/* Patient Key Metrics */}
+        <div className="pat-kpi-strip">
+          <div className="pat-kpi">
+            <div className="pat-kpi-lbl">{t("nextVisit")}</div>
+            <div className="pat-kpi-val">{patient.next_visit || "—"}</div>
           </div>
-
-          <div style={{ fontSize: "0.82rem", color: "#d7f5ee" }}>
-            {t("nextVisit")}: <strong>{patient.next_visit}</strong>
-            {patient.bp_systolic && patient.bp_diastolic && (
-              <> · BP <strong>{patient.bp_systolic}/{patient.bp_diastolic}</strong></>
-            )}
+          <div className="pat-kpi">
+            <div className="pat-kpi-lbl">{t("bloodPressure")}</div>
+            <div className="pat-kpi-val">
+              {patient.bp_systolic && patient.bp_diastolic
+                ? `${patient.bp_systolic}/${patient.bp_diastolic} mmHg`
+                : t("notRecorded")}
+            </div>
+          </div>
+          <div className="pat-kpi">
+            <div className="pat-kpi-lbl">{t("portalMilestones")}</div>
+            <div className="pat-kpi-val">{milestonePct}%</div>
           </div>
         </div>
-      </section>
+
+        {/* Action Bar */}
+        <div className="pat-action-bar">
+          <button
+            type="button"
+            className={`btn btn-sm${voice.speaking ? " btn-danger" : ""}`}
+            onClick={() => (voice.speaking ? voice.stop() : readStatusAloud())}
+          >
+            {voice.speaking ? <IconStop size={14} /> : <IconVolume size={15} />}
+            {voice.speaking ? t("stopAudio") : t("portalReadSummary")}
+          </button>
+
+          <a
+            className="btn btn-secondary btn-sm"
+            href={`tel:${(ashaContact?.phone || "+919845010001").replace(/\s+/g, "")}`}
+          >
+            <IconPhone size={14} /> {t("portalCallAsha")}
+          </a>
+
+          <button
+            type="button"
+            className="btn-sos pat-sos-btn"
+            onClick={() => onOpenSos?.(patient)}
+          >
+            <IconShieldAlert size={15} /> {t("portalEmergency")}
+          </button>
+        </div>
+      </header>
 
       <div className="visit-grid">
-        {/* Left Column: Daily Adherence + Symptom Check-in + Voice Message */}
-        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        {/* Left Column: Daily Adherence + Symptom Check-in + Milestones + Voice Note */}
+        <div className="pat-col">
           {/* Daily Iron & Calcium Check-in */}
-          <section className="card">
+          <section className="card pat-card">
             <div className="section-heading">
               <h2>{t("portalIronCard")}</h2>
               {patient.adherence_streak > 0 && (
-                <span className="summary-chip green" style={{ background: "var(--green-bg)", color: "var(--green-text)" }}>
+                <span className="status-tag green">
                   {patient.adherence_streak} {t("portalStreak")}
                 </span>
               )}
             </div>
             <p className="muted small" style={{ marginTop: 0 }}>{t("portalIronQ")}</p>
-            <div className="quick-actions" style={{ flexWrap: "wrap" }}>
+            <div className="pat-iron-toggle">
               <button
                 type="button"
-                className={`btn ${ironStatus === true ? "" : "btn-secondary"}`}
+                className={`pat-toggle-btn${ironStatus === true ? " active-yes" : ""}`}
                 onClick={() => handleIronCheckin(true)}
                 disabled={busy}
               >
@@ -240,24 +259,24 @@ export default function PatientPortal({
               </button>
               <button
                 type="button"
-                className={`btn ${ironStatus === false ? "btn-danger" : "btn-secondary"}`}
+                className={`pat-toggle-btn${ironStatus === false ? " active-no" : ""}`}
                 onClick={() => handleIronCheckin(false)}
                 disabled={busy}
               >
-                {t("portalMissedToday")}
+                <IconX size={16} /> {t("portalMissedToday")}
               </button>
             </div>
           </section>
 
           {/* One-Tap Symptom Report */}
-          <section className="card">
-            <h2 style={{ margin: "0 0 10px", fontSize: "1.05rem" }}>{t("portalReportSym")}</h2>
-            <div className="chip-row" style={{ marginBottom: 12 }}>
+          <section className="card pat-card">
+            <h2 className="pat-card-title">{t("portalReportSym")}</h2>
+            <div className="pat-sym-grid">
               {CHECKIN_SYMPTOMS.map((code) => (
                 <button
                   key={code}
                   type="button"
-                  className={`filter-chip${selectedSym.includes(code) ? " active" : ""}`}
+                  className={`pat-sym-chip${selectedSym.includes(code) ? " active" : ""}`}
                   onClick={() => toggleSymptom(code)}
                 >
                   {t(`sym_${code}`)}
@@ -267,6 +286,7 @@ export default function PatientPortal({
             <button
               type="button"
               className="btn btn-accent"
+              style={{ width: "100%" }}
               disabled={!selectedSym.length || busy}
               onClick={submitSymptoms}
             >
@@ -275,18 +295,18 @@ export default function PatientPortal({
           </section>
 
           {/* Milestones Progress */}
-          <section className="card">
+          <section className="card pat-card">
             <div className="section-heading">
               <h2>{t("portalMilestones")}</h2>
-              <strong>{milestonePct}%</strong>
+              <strong className="pat-pct">{milestonePct}%</strong>
             </div>
-            <div className="mic-meter-wrap" style={{ height: 10 }}>
+            <div className="pat-progress-track">
               <div
-                className="mic-meter-fill"
-                style={{ width: `${milestonePct}%`, background: "var(--teal)" }}
+                className="pat-progress-fill"
+                style={{ width: `${milestonePct}%` }}
               />
             </div>
-            <p className="small muted" style={{ margin: "8px 0 0" }}>
+            <p className="small muted" style={{ margin: "10px 0 0" }}>
               {patient.category === "pregnant" && patient.pregnancy_month
                 ? `${t("catPregnant")} · ${patient.pregnancy_month}/9`
                 : patient.vaccine_due
@@ -296,7 +316,7 @@ export default function PatientPortal({
           </section>
 
           {/* Voice Note / Translator to ASHA */}
-          <section className="card">
+          <section className="card pat-card">
             <div className="section-heading">
               <h2>{t("portalAskAsha")}</h2>
               <button
@@ -341,7 +361,7 @@ export default function PatientPortal({
         </div>
 
         {/* Right Column: Doctor Prescription + Patient's Care Plan */}
-        <div className="detail-pane" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <div className="detail-pane pat-col">
           {patient.latest_doctor_prescription && (
             <section className="rx-sheet triage-green" aria-label="Doctor Prescription">
               <div className="rx-header">
@@ -365,15 +385,7 @@ export default function PatientPortal({
                 <span className="status-tag green">{t("rxDoctorVerified")}</span>
               </div>
 
-              <div
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  background: "var(--surface-subtle)",
-                  border: "1px solid var(--border)",
-                  marginBottom: 12,
-                }}
-              >
+              <div className="pat-rx-doctor-box">
                 <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: "0.95rem" }}>
                   <IconStethoscope size={15} /> {patient.latest_doctor_prescription.doctor_name}
                 </div>

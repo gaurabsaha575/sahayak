@@ -44,15 +44,15 @@ export default function DoctorPanel({
 }) {
   const t = useT(language);
   const [queueData, setQueueData] = useState({ queue: [], counts: {} });
-  const [scope, setScope] = useState("mine"); // "mine" | "all"
-  const [filterPriority, setFilterPriority] = useState("all"); // "all" | "emergency" | "routine"
-  const [filterStatus, setFilterStatus] = useState("active"); // "active" | "completed"
+  const [scope, setScope] = useState("mine");
+  const [filterPriority, setFilterPriority] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("active");
   const [lookupQuery, setLookupQuery] = useState("");
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [activeAssignment, setActiveAssignment] = useState(null);
   const [consultNote, setConsultNote] = useState("");
   const [prescribedMeds, setPrescribedMeds] = useState("");
-  const [dictatingField, setDictatingField] = useState(null); // "note" | "meds" | null
+  const [dictatingField, setDictatingField] = useState(null);
   const [lookupBusy, setLookupBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -209,102 +209,99 @@ export default function DoctorPanel({
   });
 
   return (
-    <div>
-      {/* Doctor Header Banner */}
-      <section className="doctor-banner">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-          <div>
-            <div className="briefing-kicker">
-              <IconStethoscope size={14} /> {t("docQueueTitle")}
+    <div className="doc-shell">
+      {/* ── Doctor Workspace Header ───────────────────────────────── */}
+      <header className="doc-header">
+        <div className="doc-header-inner">
+          <div className="doc-header-identity">
+            <div className="doc-avatar">
+              <IconStethoscope size={22} />
             </div>
-            <h1 style={{ margin: "6px 0 4px", fontSize: "clamp(1.35rem, 1rem + 1vw, 1.75rem)", color: "#fff" }}>
-              {user?.name || "Doctor"}
-            </h1>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", color: "rgba(255,255,255,.85)", fontSize: "0.88rem" }}>
-              <span>{user?.specialty || "General Medicine"}</span>
-              {user?.hospital && (
-                <>
-                  <span>·</span>
-                  <span>{user.hospital}</span>
-                </>
-              )}
+            <div>
+              <div className="doc-header-role">{t("docQueueTitle")}</div>
+              <h1 className="doc-header-name">{user?.name || t("roleDoctor")}</h1>
+              <div className="doc-header-meta">
+                <span>{user?.specialty || t("docSpecialtyDefault")}</span>
+                {user?.hospital && <><span className="doc-sep">·</span><span>{user.hospital}</span></>}
+              </div>
             </div>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-            <span className="sahayak-id-tag light">
-              Doctor ID: {user?.sahayak_id || user?.id || "SHK-D"}
-            </span>
+          <div className="doc-header-right">
+            <div className="doc-id-badge">
+              <span className="doc-id-label">{t("rxDoctorId")}</span>
+              <span className="doc-id-value">{user?.sahayak_id || user?.id || "SHK-D"}</span>
+            </div>
+            <form onSubmit={handleLookup} className="doc-lookup-form">
+              <div className="doc-search-wrap">
+                <IconSearch size={15} />
+                <input
+                  type="search"
+                  value={lookupQuery}
+                  onChange={(e) => setLookupQuery(e.target.value)}
+                  placeholder={t("docLookupPlaceholder")}
+                  className="doc-search-input"
+                  aria-label={t("docLookupBtn")}
+                />
+              </div>
+              <button
+                type="submit"
+                className="btn btn-sm"
+                disabled={lookupBusy || !lookupQuery.trim()}
+              >
+                {lookupBusy ? t("syncing") : t("docLookupBtn")}
+              </button>
+            </form>
           </div>
         </div>
 
-        {/* Sahayak ID Instant Lookup Bar */}
-        <form onSubmit={handleLookup} className="doctor-lookup-form">
-          <div className="search-box" style={{ flex: 1, background: "#fff", color: "var(--ink)" }}>
-            <IconSearch size={16} />
-            <input
-              className="search-input"
-              type="search"
-              value={lookupQuery}
-              onChange={(e) => setLookupQuery(e.target.value)}
-              placeholder={t("docLookupPlaceholder")}
-              aria-label={t("docLookupBtn")}
-            />
+        {/* KPI strip */}
+        <div className="doc-kpi-strip">
+          <div className="doc-kpi doc-kpi-red">
+            <div className="doc-kpi-val">{counts.emergency_waiting ?? 0}</div>
+            <div className="doc-kpi-lbl">{t("docEmergencyCount")}</div>
           </div>
-          <button
-            type="submit"
-            className="btn"
-            style={{ background: "#064e41", border: "1px solid rgba(255,255,255,.3)" }}
-            disabled={lookupBusy || !lookupQuery.trim()}
-          >
-            {lookupBusy ? t("syncing") : t("docLookupBtn")}
-          </button>
-        </form>
-      </section>
-
-      {/* KPI Strip */}
-      <div className="kpi-row" style={{ marginBottom: 20 }}>
-        <div className="kpi-card red">
-          <div className="kpi-label">{t("docEmergencyCount")}</div>
-          <div className="kpi-value">{counts.emergency_waiting ?? 0}</div>
+          <div className="doc-kpi doc-kpi-amber">
+            <div className="doc-kpi-val">{counts.total_waiting ?? 0}</div>
+            <div className="doc-kpi-lbl">{t("docWaitingCount")}</div>
+          </div>
+          <div className="doc-kpi">
+            <div className="doc-kpi-val">{counts.in_consultation ?? 0}</div>
+            <div className="doc-kpi-lbl">{t("docInConsultCount")}</div>
+          </div>
+          <div className="doc-kpi doc-kpi-green">
+            <div className="doc-kpi-val">{counts.completed ?? 0}</div>
+            <div className="doc-kpi-lbl">{t("docCompletedCount")}</div>
+          </div>
         </div>
-        <div className="kpi-card amber">
-          <div className="kpi-label">{t("docWaitingCount")}</div>
-          <div className="kpi-value">{counts.total_waiting ?? 0}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">{t("docInConsultCount")}</div>
-          <div className="kpi-value">{counts.in_consultation ?? 0}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">{t("docCompletedCount")}</div>
-          <div className="kpi-value">{counts.completed ?? 0}</div>
-        </div>
-      </div>
+      </header>
 
       {err && (
-        <div className="alert-banner error">
+        <div className="alert-banner error" style={{ margin: "0 0 16px" }}>
           <span>{err}</span>
         </div>
       )}
 
-      {/* Master-Detail: Priority Patient Queue + Full Medical History */}
-      <div className="master-detail">
-        {/* Left: Priority Patient Queue */}
-        <div>
-          <div className="section-heading">
-            <h2>{t("docPriorityQueue")} ({visibleQueue.length})</h2>
-            <div className="chip-row">
+      {/* ── Master-Detail workspace ───────────────────────────────── */}
+      <div className="doc-workspace">
+        {/* Queue panel */}
+        <aside className="doc-queue-panel">
+          <div className="doc-panel-head">
+            <h2 className="doc-panel-title">
+              {t("docPriorityQueue")}
+              <span className="doc-count-badge">{visibleQueue.length}</span>
+            </h2>
+            <div className="doc-scope-toggle">
               <button
                 type="button"
-                className={`filter-chip${scope === "mine" ? " active" : ""}`}
+                className={`doc-scope-btn${scope === "mine" ? " active" : ""}`}
                 onClick={() => setScope("mine")}
               >
                 {t("docMyPatients")}
               </button>
               <button
                 type="button"
-                className={`filter-chip${scope === "all" ? " active" : ""}`}
+                className={`doc-scope-btn${scope === "all" ? " active" : ""}`}
                 onClick={() => setScope("all")}
               >
                 {t("docAllPatients")}
@@ -312,7 +309,7 @@ export default function DoctorPanel({
             </div>
           </div>
 
-          <div className="chip-row" style={{ marginBottom: 14 }}>
+          <div className="doc-filter-bar">
             {[
               ["all", t("filterAll")],
               ["emergency", t("docEmergencyBadge")],
@@ -327,7 +324,7 @@ export default function DoctorPanel({
                 {label}
               </button>
             ))}
-            <span className="muted" style={{ padding: "0 2px" }}>|</span>
+            <span className="doc-filter-sep" />
             {[
               ["active", t("docWaitingCount")],
               ["completed", t("docCompletedCount")],
@@ -343,103 +340,90 @@ export default function DoctorPanel({
             ))}
           </div>
 
-          {visibleQueue.length === 0 ? (
-            <div className="card empty-state">
-              <h3>{t("docNoPatients")}</h3>
-              <p className="small muted">{t("docSelectPrompt")}</p>
-            </div>
-          ) : (
-            <div className="patient-list">
-              {visibleQueue.map((item) => {
+          <div className="doc-queue-list">
+            {visibleQueue.length === 0 ? (
+              <div className="doc-empty-state">
+                <div className="doc-empty-icon"><IconStethoscope size={28} /></div>
+                <p className="doc-empty-title">{t("docNoPatients")}</p>
+                <p className="doc-empty-sub">{t("docSelectPrompt")}</p>
+              </div>
+            ) : (
+              visibleQueue.map((item) => {
                 const isEmergency = item.priority === "emergency";
                 const isSelected =
                   activeAssignment?.id === item.id ||
                   selectedPatient?.id === item.patient_id;
                 return (
-                  <article
+                  <button
                     key={item.id}
-                    className={`patient-card triage-${isEmergency ? "red" : "green"}${isSelected ? " selected" : ""}`}
+                    type="button"
+                    className={`doc-queue-item${isEmergency ? " emergency" : ""}${isSelected ? " selected" : ""}`}
+                    onClick={() => openFromQueue(item)}
                   >
-                    <button
-                      type="button"
-                      className="queue-card-btn"
-                      onClick={() => openFromQueue(item)}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, width: "100%" }}>
-                        <div style={{ minWidth: 0, textAlign: "left" }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                            <strong style={{ fontSize: "1.02rem" }}>{item.patient_name}</strong>
-                            <span className="sahayak-id-tag">{item.sahayak_id}</span>
-                          </div>
-                          <div className="patient-meta" style={{ marginTop: 4 }}>
-                            <span><IconMapPin size={12} /> {item.village || "—"}</span>
-                            <span>·</span>
-                            <span>{item.specialty}</span>
-                          </div>
-                          <div className="small muted" style={{ marginTop: 4 }}>
-                            {t("docAllottedLabel")}: {formatTimestamp(item.created_at)}
-                          </div>
-                        </div>
-
-                        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
-                          {isEmergency ? (
-                            <span className="status-tag red">
-                              <IconShieldAlert size={11} /> {t("docEmergencyBadge")}
-                            </span>
-                          ) : (
-                            <span className="status-tag green">{t("docRoutineBadge")}</span>
-                          )}
-                          <span className="small muted" style={{ fontSize: "0.7rem", textTransform: "uppercase", fontWeight: 700 }}>
-                            {item.status.replace("_", " ")}
-                          </span>
-                        </div>
+                    <div className="doc-queue-item-top">
+                      <div className="doc-queue-item-info">
+                        <span className="doc-queue-name">{item.patient_name}</span>
+                        <span className="sahayak-id-tag">{item.sahayak_id}</span>
                       </div>
-
-                      {(item.bp_systolic || (item.reason_codes || []).length > 0) && (
-                        <div className="tag-row" style={{ marginTop: 10, marginBottom: 0 }}>
-                          {item.bp_systolic && item.bp_diastolic && (
-                            <span className="status-tag">BP {item.bp_systolic}/{item.bp_diastolic}</span>
-                          )}
-                          {(item.reason_codes || []).map((code) => (
-                            <span key={code} className={`status-tag ${isEmergency ? "red" : "amber"}`}>
-                              {t(`sym_${code}`) !== `sym_${code}` ? t(`sym_${code}`) : code}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </button>
-                  </article>
+                      <span className={`doc-priority-pill${isEmergency ? " red" : " green"}`}>
+                        {isEmergency ? <IconShieldAlert size={10} /> : null}
+                        {isEmergency ? t("docEmergencyBadge") : t("docRoutineBadge")}
+                      </span>
+                    </div>
+                    <div className="doc-queue-item-meta">
+                      <span><IconMapPin size={11} /> {item.village || "—"}</span>
+                      <span>·</span>
+                      <span>{item.specialty}</span>
+                      <span>·</span>
+                      <span className="doc-status-label">{item.status.replace("_", " ")}</span>
+                    </div>
+                    {(item.bp_systolic || (item.reason_codes || []).length > 0) && (
+                      <div className="doc-queue-tags">
+                        {item.bp_systolic && item.bp_diastolic && (
+                          <span className="status-tag">BP {item.bp_systolic}/{item.bp_diastolic}</span>
+                        )}
+                        {(item.reason_codes || []).map((code) => (
+                          <span key={code} className={`status-tag ${isEmergency ? "red" : "amber"}`}>
+                            {t(`sym_${code}`) !== `sym_${code}` ? t(`sym_${code}`) : code}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="doc-queue-time">
+                      {t("docAllottedLabel")}: {formatTimestamp(item.created_at)}
+                    </div>
+                  </button>
                 );
-              })}
-            </div>
-          )}
-        </div>
+              })
+            )}
+          </div>
+        </aside>
 
-        {/* Right: Complete Medical History & Doctor Consultation / Prescription */}
-        <div className="detail-pane">
+        {/* Detail pane */}
+        <main className="doc-detail-pane">
           {!selectedPatient ? (
-            <div className="card empty-state">
-              <h3>Select a patient or enter a Sahayak ID</h3>
-              <p className="small muted">
-                Full vitals, ASHA visit timeline, and clinical alerts will appear here.
-              </p>
+            <div className="doc-no-selection">
+              <div className="doc-no-sel-icon"><IconStethoscope size={36} /></div>
+              <h3>{t("docSelectPatientTitle")}</h3>
+              <p>{t("docSelectPrompt")}</p>
             </div>
           ) : (
-            <section className={`detail-card triage-${selectedPatient.risk?.level || "green"}`}>
-              <div className="detail-header">
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <h2 style={{ margin: 0, fontSize: "1.3rem" }}>{selectedPatient.name}</h2>
+            <div className="doc-detail-content">
+              {/* Patient Identity Bar */}
+              <div className={`doc-patient-bar triage-${selectedPatient.risk?.level || "green"}`}>
+                <div className="doc-patient-bar-left">
+                  <div className="doc-patient-name-row">
+                    <h2>{selectedPatient.name}</h2>
                     <span className="sahayak-id-tag">{selectedPatient.sahayak_id}</span>
                   </div>
-                  <div className="patient-meta" style={{ marginTop: 6 }}>
+                  <div className="doc-patient-meta-row">
                     <span><IconMapPin size={13} /> {selectedPatient.village || "—"}</span>
                     <span>·</span>
                     <span>{formatCategoryDetail(selectedPatient, t)}</span>
                     {selectedPatient.phone && (
                       <>
                         <span>·</span>
-                        <a href={`tel:${selectedPatient.phone.replace(/\s+/g, "")}`} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <a href={`tel:${selectedPatient.phone.replace(/\s+/g, "")}`} className="doc-phone-link">
                           <IconPhone size={13} /> {selectedPatient.phone}
                         </a>
                       </>
@@ -449,150 +433,148 @@ export default function DoctorPanel({
                 <RiskBadge level={selectedPatient.risk?.level || "green"} language={language} />
               </div>
 
-              {/* Vitals */}
-              <div className="vitals-grid">
-                <div className="vital-box">
-                  <div className="vital-label">{t("bloodPressure")}</div>
-                  <div className="vital-value">
-                    {selectedPatient.bp_systolic && selectedPatient.bp_diastolic
-                      ? `${selectedPatient.bp_systolic}/${selectedPatient.bp_diastolic} mmHg`
-                      : t("notRecorded")}
+              {/* Vitals Grid */}
+              <section className="doc-section">
+                <h3 className="doc-section-title">{t("vitalsTitle")}</h3>
+                <div className="doc-vitals-grid">
+                  <div className="doc-vital-card">
+                    <div className="doc-vital-label">{t("bloodPressure")}</div>
+                    <div className="doc-vital-value">
+                      {selectedPatient.bp_systolic && selectedPatient.bp_diastolic
+                        ? `${selectedPatient.bp_systolic}/${selectedPatient.bp_diastolic} mmHg`
+                        : t("notRecorded")}
+                    </div>
+                  </div>
+                  <div className="doc-vital-card">
+                    <div className="doc-vital-label">{t("lastVisit")}</div>
+                    <div className="doc-vital-value">{selectedPatient.last_visit || "—"}</div>
+                  </div>
+                  <div className="doc-vital-card">
+                    <div className="doc-vital-label">{t("ironAdherence")}</div>
+                    <div className="doc-vital-value">
+                      {selectedPatient.iron_missed_weeks
+                        ? t("missedWeeks", { n: selectedPatient.iron_missed_weeks })
+                        : t("onTrack")}
+                    </div>
+                  </div>
+                  <div className="doc-vital-card">
+                    <div className="doc-vital-label">{t("immunization")}</div>
+                    <div className="doc-vital-value">
+                      {selectedPatient.vaccine_due ? t("vaccineDue") : t("upToDate")}
+                    </div>
                   </div>
                 </div>
-                <div className="vital-box">
-                  <div className="vital-label">{t("lastVisit")}</div>
-                  <div className="vital-value">{selectedPatient.last_visit || "—"}</div>
-                </div>
-                <div className="vital-box">
-                  <div className="vital-label">{t("ironAdherence")}</div>
-                  <div className="vital-value">
-                    {selectedPatient.iron_missed_weeks
-                      ? t("missedWeeks", { n: selectedPatient.iron_missed_weeks })
-                      : t("onTrack")}
-                  </div>
-                </div>
-                <div className="vital-box">
-                  <div className="vital-label">{t("immunization")}</div>
-                  <div className="vital-value">
-                    {selectedPatient.vaccine_due ? t("vaccineDue") : t("upToDate")}
-                  </div>
-                </div>
-              </div>
+              </section>
 
               {/* Active Risk Flags */}
-              <div style={{ marginTop: 12 }}>
-                <div className="vital-label">{t("activeRiskFlags")}</div>
-                <div className="tag-row" style={{ marginTop: 6 }}>
+              <section className="doc-section">
+                <h3 className="doc-section-title">{t("activeRiskFlags")}</h3>
+                <div className="tag-row">
                   {(selectedPatient.risk?.rules || []).length === 0 &&
                   (selectedPatient.symptoms || []).length === 0 ? (
                     <span className="status-tag green">{t("noRiskFlags")}</span>
                   ) : (
-                    <>
-                      {(selectedPatient.risk?.rules || []).map((rule) => (
-                        <span
-                          key={rule.id}
-                          className={`status-tag ${selectedPatient.risk?.level === "red" ? "red" : "amber"}`}
-                        >
-                          {rule.id}: {rule.reason}
-                        </span>
-                      ))}
-                    </>
+                    (selectedPatient.risk?.rules || []).map((rule) => (
+                      <span
+                        key={rule.id}
+                        className={`status-tag ${selectedPatient.risk?.level === "red" ? "red" : "amber"}`}
+                      >
+                        {rule.id}: {rule.reason}
+                      </span>
+                    ))
                   )}
                 </div>
-              </div>
+              </section>
 
-              {/* Doctor Consultation & Prescription Box (for any selected patient) */}
-              <div
-                className="card card-compact"
-                style={{
-                  marginTop: 16,
-                  background: "var(--surface-subtle)",
-                  boxShadow: "none",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
-                  <div className="vital-label" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    <IconRx size={14} /> {t("docConsultRxTitle")}
+              {/* Clinical Consultation & Prescription */}
+              <section className="doc-section doc-rx-section">
+                <div className="doc-rx-header">
+                  <div className="doc-rx-title-row">
+                    <IconRx size={18} />
+                    <h3 className="doc-section-title" style={{ margin: 0 }}>{t("docConsultRxTitle")}</h3>
+                    {activeAssignment && (
+                      <span className={`doc-priority-pill${activeAssignment.priority === "emergency" ? " red" : " green"}`}>
+                        {activeAssignment.priority === "emergency" ? t("docEmergencyBadge") : t("docRoutineBadge")}
+                      </span>
+                    )}
                   </div>
                   {activeAssignment && (
-                    <span className={`status-tag ${activeAssignment.priority === "emergency" ? "red" : "green"}`}>
-                      {activeAssignment.priority === "emergency" ? t("docEmergencyBadge") : t("docRoutineBadge")}
-                    </span>
-                  )}
-                </div>
-                {activeAssignment && (
-                  <div className="small muted" style={{ marginBottom: 10 }}>
-                    {t("docAllottedLabel")}: <strong>{formatTimestamp(activeAssignment.created_at)}</strong> · {activeAssignment.specialty}
-                  </div>
-                )}
-
-                {/* Clinical Assessment / Situation */}
-                <div style={{ marginBottom: 12 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <label htmlFor="doc-consult-note" className="small muted" style={{ marginBottom: 0 }}>
-                      {t("docClinicalAssess")}
-                    </label>
-                    {voice && (
-                      <button
-                        type="button"
-                        className={`btn btn-sm${voice.listening && dictatingField === "note" ? " btn-danger" : " btn-secondary"}`}
-                        onClick={() => toggleDictation("note")}
-                      >
-                        {voice.listening && dictatingField === "note" ? <IconStop size={13} /> : <IconMic size={13} />}
-                        {voice.listening && dictatingField === "note" ? t("docStopDictateBtn") : t("docSpeakBtn")}
-                      </button>
-                    )}
-                  </div>
-                  {voice?.listening && dictatingField === "note" && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                      <div className="mic-meter-wrap"><div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} /></div>
-                      <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>{t("listening")}</span>
+                    <div className="doc-rx-meta">
+                      {t("docAllottedLabel")}: <strong>{formatTimestamp(activeAssignment.created_at)}</strong>
+                      {activeAssignment.specialty && <> · {activeAssignment.specialty}</>}
                     </div>
                   )}
-                  <textarea
-                    id="doc-consult-note"
-                    className="textarea-clinical"
-                    style={{ minHeight: 80 }}
-                    value={consultNote}
-                    onChange={(e) => setConsultNote(e.target.value)}
-                    placeholder={t("docAssessPlaceholder")}
-                  />
                 </div>
 
-                {/* Prescribed Medicines & Instructions */}
-                <div style={{ marginBottom: 12 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                    <label htmlFor="doc-rx-meds" className="small muted" style={{ marginBottom: 0 }}>
-                      {t("docPrescribedMeds")}
-                    </label>
-                    {voice && (
-                      <button
-                        type="button"
-                        className={`btn btn-sm${voice.listening && dictatingField === "meds" ? " btn-danger" : " btn-secondary"}`}
-                        onClick={() => toggleDictation("meds")}
-                      >
-                        {voice.listening && dictatingField === "meds" ? <IconStop size={13} /> : <IconMic size={13} />}
-                        {voice.listening && dictatingField === "meds" ? t("docStopDictateBtn") : t("docSpeakRxBtn")}
-                      </button>
-                    )}
-                  </div>
-                  {voice?.listening && dictatingField === "meds" && (
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                      <div className="mic-meter-wrap"><div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} /></div>
-                      <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>{t("listening")}</span>
+                <div className="doc-rx-fields">
+                  {/* Clinical Assessment */}
+                  <div className="doc-field-group">
+                    <div className="doc-field-label-row">
+                      <label htmlFor="doc-consult-note" className="doc-field-label">
+                        {t("docClinicalAssess")}
+                      </label>
+                      {voice && (
+                        <button
+                          type="button"
+                          className={`btn btn-sm${voice.listening && dictatingField === "note" ? " btn-danger" : " btn-secondary"}`}
+                          onClick={() => toggleDictation("note")}
+                        >
+                          {voice.listening && dictatingField === "note" ? <IconStop size={12} /> : <IconMic size={12} />}
+                          {voice.listening && dictatingField === "note" ? t("docStopDictateBtn") : t("docSpeakBtn")}
+                        </button>
+                      )}
                     </div>
-                  )}
-                  <textarea
-                    id="doc-rx-meds"
-                    className="textarea-clinical"
-                    style={{ minHeight: 84 }}
-                    value={prescribedMeds}
-                    onChange={(e) => setPrescribedMeds(e.target.value)}
-                    placeholder={t("docMedsPlaceholder")}
-                  />
+                    {voice?.listening && dictatingField === "note" && (
+                      <div className="doc-mic-row">
+                        <div className="mic-meter-wrap"><div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} /></div>
+                        <span className="doc-listening-label">{t("listening")}</span>
+                      </div>
+                    )}
+                    <textarea
+                      id="doc-consult-note"
+                      className="textarea-clinical"
+                      style={{ minHeight: 90 }}
+                      value={consultNote}
+                      onChange={(e) => setConsultNote(e.target.value)}
+                      placeholder={t("docAssessPlaceholder")}
+                    />
+                  </div>
+
+                  {/* Prescribed Medicines */}
+                  <div className="doc-field-group">
+                    <div className="doc-field-label-row">
+                      <label htmlFor="doc-rx-meds" className="doc-field-label">
+                        {t("docPrescribedMeds")}
+                      </label>
+                      {voice && (
+                        <button
+                          type="button"
+                          className={`btn btn-sm${voice.listening && dictatingField === "meds" ? " btn-danger" : " btn-secondary"}`}
+                          onClick={() => toggleDictation("meds")}
+                        >
+                          {voice.listening && dictatingField === "meds" ? <IconStop size={12} /> : <IconMic size={12} />}
+                          {voice.listening && dictatingField === "meds" ? t("docStopDictateBtn") : t("docSpeakRxBtn")}
+                        </button>
+                      )}
+                    </div>
+                    {voice?.listening && dictatingField === "meds" && (
+                      <div className="doc-mic-row">
+                        <div className="mic-meter-wrap"><div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} /></div>
+                        <span className="doc-listening-label">{t("listening")}</span>
+                      </div>
+                    )}
+                    <textarea
+                      id="doc-rx-meds"
+                      className="textarea-clinical"
+                      style={{ minHeight: 90 }}
+                      value={prescribedMeds}
+                      onChange={(e) => setPrescribedMeds(e.target.value)}
+                      placeholder={t("docMedsPlaceholder")}
+                    />
+                  </div>
                 </div>
 
-                <div className="quick-actions">
+                <div className="doc-rx-actions">
                   {activeAssignment && activeAssignment.status === "waiting" && (
                     <button
                       type="button"
@@ -609,34 +591,35 @@ export default function DoctorPanel({
                     disabled={saveBusy || (!consultNote.trim() && !prescribedMeds.trim())}
                     onClick={() => handleSaveConsult("completed")}
                   >
-                    <IconCheck size={15} /> {saveBusy ? t("docSaving") : t("docSaveSendBtn")}
+                    <IconCheck size={15} />
+                    {saveBusy ? t("docSaving") : t("docSaveSendBtn")}
                   </button>
                 </div>
-              </div>
+              </section>
 
               {/* Longitudinal Visit History */}
-              <div style={{ marginTop: 18 }}>
-                <div className="vital-label" style={{ marginBottom: 8 }}>
-                  {t("docVisitHistory")} ({(selectedPatient.visit_history || []).length})
-                </div>
+              <section className="doc-section">
+                <h3 className="doc-section-title">
+                  {t("docVisitHistory")}
+                  <span className="doc-count-badge">{(selectedPatient.visit_history || []).length}</span>
+                </h3>
                 {(selectedPatient.visit_history || []).length === 0 ? (
                   <p className="small muted">{t("docNoVisits")}</p>
                 ) : (
-                  <div className="kv-list">
+                  <div className="doc-history-list">
                     {selectedPatient.visit_history.map((v, idx) => (
-                      <div className="kv-row" key={`${v.date}-${idx}`}>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
-                            {v.date} {v.bp_systolic && v.bp_diastolic ? `· BP ${v.bp_systolic}/${v.bp_diastolic}` : ""}
+                      <div className="doc-history-row" key={`${v.date}-${idx}`}>
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div className="doc-history-date">
+                            {v.date}
+                            {v.bp_systolic && v.bp_diastolic ? ` · BP ${v.bp_systolic}/${v.bp_diastolic}` : ""}
                           </div>
                           {v.transcript && (
-                            <div className="small muted" style={{ marginTop: 2 }}>
-                              &quot;{v.transcript}&quot;
-                            </div>
+                            <div className="doc-history-note">&quot;{v.transcript}&quot;</div>
                           )}
                           {(v.symptoms || []).length > 0 && (
-                            <div className="small muted" style={{ marginTop: 2 }}>
-                              Symptoms: {v.symptoms.join(", ")}
+                            <div className="doc-history-symptoms">
+                              {t("symptomsLabel")}: {v.symptoms.map((s) => (t(`sym_${s}`) !== `sym_${s}` ? t(`sym_${s}`) : s)).join(", ")}
                             </div>
                           )}
                         </div>
@@ -645,26 +628,22 @@ export default function DoctorPanel({
                     ))}
                   </div>
                 )}
-              </div>
+              </section>
 
-              {/* Previous Doctor Notes & Prescriptions */}
+              {/* Previous Doctor Consultations */}
               {(selectedPatient.doctor_consultations || []).some((c) => c.doctor_note || c.prescribed_medicines) && (
-                <div style={{ marginTop: 16 }}>
-                  <div className="vital-label" style={{ marginBottom: 8 }}>
-                    Doctor Consultations &amp; Prescriptions
-                  </div>
-                  <div className="kv-list">
+                <section className="doc-section">
+                  <h3 className="doc-section-title">{t("docPrevConsults")}</h3>
+                  <div className="doc-history-list">
                     {selectedPatient.doctor_consultations
                       .filter((c) => c.doctor_note || c.prescribed_medicines)
                       .map((c) => (
-                        <div className="kv-row" key={c.id}>
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 600, fontSize: "0.88rem" }}>
-                              {c.doctor_name} ({c.specialty})
-                            </div>
+                        <div className="doc-history-row" key={c.id}>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div className="doc-history-date">{c.doctor_name} · {c.specialty}</div>
                             {c.doctor_note && (
                               <div className="small" style={{ marginTop: 3 }}>
-                                <strong>Assessment:</strong> {c.doctor_note}
+                                <strong>{t("rxDoctorAssessment")}:</strong> {c.doctor_note}
                               </div>
                             )}
                             {c.prescribed_medicines && (
@@ -679,11 +658,11 @@ export default function DoctorPanel({
                         </div>
                       ))}
                   </div>
-                </div>
+                </section>
               )}
-            </section>
+            </div>
           )}
-        </div>
+        </main>
       </div>
     </div>
   );

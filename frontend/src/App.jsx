@@ -305,7 +305,15 @@ export default function App() {
             <div className="brand-text">
               <span className="brand-title">Sahayak</span>
               <span className="brand-sub">
-                {session.user?.name ? `${session.user.name} · ${t("brandSub")}` : t("brandSub")}
+                {session.user?.name
+                  ? `${session.user.name} · ${
+                      isDoctorRole
+                        ? t("roleDoctor")
+                        : isPatientRole
+                        ? t("rolePatient")
+                        : t("brandSub")
+                    }`
+                  : t("brandSub")}
               </span>
             </div>
           </div>

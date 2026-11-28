@@ -267,13 +267,13 @@ export default function Visit({
   }
 
   return (
-    <div>
-      <div className="page-header">
+    <div className="asha-shell">
+      <header className="asha-page-head">
         <div>
-          <h1 className="page-title">{t("visitTitle")}</h1>
-          <p className="page-subtitle">{t("visitSubtitle")}</p>
+          <h1 className="asha-page-title">{t("visitTitle")}</h1>
+          <p className="asha-page-sub">{t("visitSubtitle")}</p>
         </div>
-      </div>
+      </header>
 
       {activePatient && (
         <div className="alert-banner info">
