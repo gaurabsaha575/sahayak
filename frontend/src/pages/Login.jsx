@@ -6,6 +6,14 @@ import {
   registerAccount,
   requestOtp,
 } from "../api/client.js";
+import {
+  IconCheck,
+  IconGlobe,
+  IconShieldAlert,
+  IconStethoscope,
+  IconSun,
+  IconUsers,
+} from "../components/Icons.jsx";
 import { LANG_NAMES, useT } from "../i18n/translations.js";
 
 const IS_DEMO = import.meta.env.VITE_DEMO_MODE !== "false";
@@ -21,10 +29,10 @@ const SPECIALTIES = [
 
 // Static styles only — labels come from t() at render time
 const ROLE_STYLES = {
-  asha:       { emoji: "🌿", gradient: "linear-gradient(135deg,#0b6e5d,#0e9079)", glow: "rgba(11,110,93,.35)",   accent: "#0b6e5d" },
-  doctor:     { emoji: "🩺", gradient: "linear-gradient(135deg,#0369a1,#0ea5e9)", glow: "rgba(3,105,161,.35)",   accent: "#0369a1" },
-  supervisor: { emoji: "🛡️", gradient: "linear-gradient(135deg,#b45309,#d97706)", glow: "rgba(180,83,9,.35)",   accent: "#b45309" },
-  patient:    { emoji: "❤️", gradient: "linear-gradient(135deg,#7c3aed,#a855f7)", glow: "rgba(124,58,237,.35)", accent: "#7c3aed" },
+  asha:       { Icon: IconSun,         gradient: "linear-gradient(135deg,#0b6e5d,#0e9079)", glow: "rgba(11,110,93,.35)",   accent: "#0b6e5d" },
+  doctor:     { Icon: IconStethoscope, gradient: "linear-gradient(135deg,#0369a1,#0ea5e9)", glow: "rgba(3,105,161,.35)",   accent: "#0369a1" },
+  supervisor: { Icon: IconShieldAlert, gradient: "linear-gradient(135deg,#b45309,#d97706)", glow: "rgba(180,83,9,.35)",   accent: "#b45309" },
+  patient:    { Icon: IconUsers,       gradient: "linear-gradient(135deg,#7c3aed,#a855f7)", glow: "rgba(124,58,237,.35)", accent: "#7c3aed" },
 };
 const ROLE_IDS = ["asha", "doctor", "supervisor", "patient"];
 
@@ -67,11 +75,12 @@ const SpinnerIcon = () => (
 // ── Left decorative panel ─────────────────────────────────────────
 function HeroPanel({ role, t }) {
   const rs = ROLE_STYLES[role] || ROLE_STYLES.asha;
+  const ActiveRoleIcon = rs.Icon;
   const stats = [
-    { label: t("statPatients"), value: "12,400+", icon: "👥" },
-    { label: t("statVillages"), value: "340+",    icon: "🏘️" },
-    { label: t("statAsha"),     value: "280+",    icon: "💚" },
-    { label: t("statResponse"), value: "< 2 min", icon: "⚡" },
+    { label: t("statPatients"), value: "12,400+", Icon: IconUsers },
+    { label: t("statVillages"), value: "340+",    Icon: IconGlobe },
+    { label: t("statAsha"),     value: "280+",    Icon: IconStethoscope },
+    { label: t("statResponse"), value: "< 2 min", Icon: IconShieldAlert },
   ];
   return (
     <div className="lp-hero" style={{ background: rs.gradient }}>
@@ -86,18 +95,31 @@ function HeroPanel({ role, t }) {
           <span className="lp-hero-brand-name">Sahayak</span>
         </div>
         <div className="lp-hero-tagline">
-          <span className="lp-hero-emoji">{rs.emoji}</span>
+          <div
+            style={{
+              width: 52, height: 52, borderRadius: 14,
+              background: "rgba(255,255,255,0.16)", border: "1px solid rgba(255,255,255,0.28)",
+              display: "grid", placeItems: "center", color: "#fff", marginBottom: 4,
+            }}
+          >
+            <ActiveRoleIcon size={26} />
+          </div>
           <h2 className="lp-hero-title">{t("heroTitle")}</h2>
           <p className="lp-hero-subtitle">{t("heroSubtitle")}</p>
         </div>
         <div className="lp-hero-stats">
-          {stats.map((s) => (
-            <div key={s.icon} className="lp-stat">
-              <div className="lp-stat-icon">{s.icon}</div>
-              <div className="lp-stat-val">{s.value}</div>
-              <div className="lp-stat-label">{s.label}</div>
-            </div>
-          ))}
+          {stats.map((s) => {
+            const StatIcon = s.Icon;
+            return (
+              <div key={s.label} className="lp-stat">
+                <div className="lp-stat-icon" style={{ color: "rgba(255,255,255,0.85)" }}>
+                  <StatIcon size={18} />
+                </div>
+                <div className="lp-stat-val">{s.value}</div>
+                <div className="lp-stat-label">{s.label}</div>
+              </div>
+            );
+          })}
         </div>
         <div className="lp-hero-badges">
           <span className="lp-badge">{t("badgeBest")}</span>
@@ -331,6 +353,7 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
           <div className="lp-role-grid">
             {ROLE_IDS.map((r) => {
               const s = ROLE_STYLES[r];
+              const RoleIco = s.Icon;
               return (
                 <button key={r} type="button"
                   className={`lp-role-btn${role === r ? " active" : ""}`}
@@ -340,7 +363,9 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
                     boxShadow: `0 6px 20px -4px ${s.glow}`,
                   } : {}}
                   onClick={() => switchRole(r)}>
-                  <span className="lp-role-emoji">{s.emoji}</span>
+                  <span className="lp-role-emoji" style={{ display: "inline-flex", marginBottom: 2 }}>
+                    <RoleIco size={20} />
+                  </span>
                   <span className="lp-role-name">{roleLabel[r]}</span>
                   <span className="lp-role-desc">{roleDesc[r]}</span>
                 </button>
@@ -384,7 +409,7 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
 
                   {otpSent && (
                     <div className="lp-otp-banner">
-                      <span className="lp-otp-icon">✅</span>
+                      <span className="lp-otp-icon"><IconCheck size={16} /></span>
                       <span>
                         {t("otpSentMsg")}
                         {demoOtp ? <> — <strong>OTP: {demoOtp}</strong></> : ""}
@@ -451,7 +476,7 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
                 </div>
               )}
 
-              {err && <div className="lp-error-banner">⚠️ {err}</div>}
+              {err && <div className="lp-error-banner" style={{ display: "flex", alignItems: "center", gap: 8 }}><IconShieldAlert size={16} /> {err}</div>}
 
               {/* Demo accounts section */}
               {(IS_DEMO || authConfig?.demo_mode) && (
@@ -464,11 +489,12 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
                     <div className="lp-demo-grid">
                       {ROLE_IDS.map((r) => {
                         const s = ROLE_STYLES[r];
+                        const DemoIco = s.Icon;
                         return (
                           <button key={r} type="button" className="lp-demo-chip"
                             style={{ borderColor: s.accent, color: s.accent }}
                             onClick={() => fillDemo(r)}>
-                            <span>{s.emoji}</span>
+                            <DemoIco size={15} />
                             <span>{roleLabel[r]}</span>
                           </button>
                         );
@@ -609,7 +635,7 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
                 </div>
               )}
 
-              {err && <div className="lp-error-banner">⚠️ {err}</div>}
+              {err && <div className="lp-error-banner" style={{ display: "flex", alignItems: "center", gap: 8 }}><IconShieldAlert size={16} /> {err}</div>}
 
               <button type="submit" className="lp-btn-primary"
                 style={{ background: rs.gradient }}

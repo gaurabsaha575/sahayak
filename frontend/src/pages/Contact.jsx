@@ -297,7 +297,9 @@ export default function Contact({ user, language = "en", showToast }) {
                 border: "1px dashed var(--border-strong)",
               }}
             >
-              <div style={{ fontSize: "1.6rem", marginBottom: 6 }}>✉️</div>
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: 8, color: "var(--ink-muted)" }}>
+                <IconMail size={28} />
+              </div>
               <p className="small muted" style={{ margin: 0 }}>{t("contactNoHistory")}</p>
             </div>
           ) : (

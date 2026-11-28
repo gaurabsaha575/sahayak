@@ -258,6 +258,42 @@ export default function App() {
     ? lastSyncedAt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : "—";
 
+  if (isSupervisor) {
+    return (
+      <>
+        <Supervisor
+          user={session.user}
+          language={language}
+          onLanguageChange={setLanguage}
+          onLogout={handleLogout}
+          syncStatusClass={syncStatusClass}
+          syncStatusLabel={syncStatusLabel}
+          onOpenDiagnostics={() => setDiagnosticsOpen(true)}
+          refreshTick={refreshTick}
+          onDataChanged={handleDataChanged}
+          onAlertActionOfflineFallback={handleAlertActionOfflineFallback}
+          showToast={showToast}
+        />
+        <DiagnosticsDrawer
+          open={diagnosticsOpen}
+          onClose={() => setDiagnosticsOpen(false)}
+          language={language}
+          health={health}
+          error={error}
+          pendingSyncCount={pendingSyncCount}
+          syncing={syncing}
+          lastSyncedLabel={lastSyncedLabel}
+          onSyncNow={() => syncWithBackend(true)}
+        />
+        {toast && (
+          <div className="toast" role="status" aria-live="polite">
+            {toast}
+          </div>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">

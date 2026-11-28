@@ -14,7 +14,9 @@ import {
   takeAction,
 } from "../api/client.js";
 import {
+  BrandLogo,
   IconCheck,
+  IconGlobe,
   IconMail,
   IconMapPin,
   IconRefresh,
@@ -25,7 +27,7 @@ import {
   IconUsers,
 } from "../components/Icons.jsx";
 import RiskBadge from "../components/RiskBadge.jsx";
-import { useT } from "../i18n/translations.js";
+import { LANG_NAMES, useT } from "../i18n/translations.js";
 
 function elapsed(minutes) {
   if (minutes == null) return "";
@@ -35,7 +37,13 @@ function elapsed(minutes) {
 }
 
 export default function Supervisor({
+  user,
   language = "en",
+  onLanguageChange,
+  onLogout,
+  syncStatusClass = "",
+  syncStatusLabel = "Synced",
+  onOpenDiagnostics,
   refreshTick,
   onDataChanged,
   onAlertActionOfflineFallback,
@@ -176,16 +184,19 @@ export default function Supervisor({
     });
   }, [alerts, filter, villageFilter, query]);
 
-  const NAV_ITEMS = [
+  const COMMAND_NAV = [
     { id: "overview", label: "Overview", Icon: IconSun, count: null },
     { id: "alerts",   label: t("escalationAlerts"), Icon: IconShieldAlert, count: openCount, tone: openCount > 0 ? "red" : "" },
     { id: "messages", label: t("adminInboxTab"), Icon: IconMail, count: openMsgCount, tone: openMsgCount > 0 ? "amber" : "" },
     { id: "accounts", label: t("adminAccountsTab"), Icon: IconUsers, count: accounts.length, tone: "" },
+  ];
+  const OPS_NAV = [
     { id: "team",     label: t("ashaTeam"), Icon: IconStethoscope, count: team.workers?.length || 0, tone: "" },
     { id: "registry", label: t("tabPatients"), Icon: IconUsers, count: patients.length, tone: "" },
     { id: "audit",    label: t("auditLog"), Icon: IconCheck, count: audit.length, tone: "" },
     { id: "rules",    label: t("rulebook"), Icon: IconShieldAlert, count: rules.length, tone: "" },
   ];
+  const NAV_ITEMS = [...COMMAND_NAV, ...OPS_NAV];
 
   const activeNav = NAV_ITEMS.find((n) => n.id === section) || NAV_ITEMS[0];
 
@@ -195,7 +206,7 @@ export default function Supervisor({
       <aside className="adm-sidebar" aria-label="Admin Console Navigation">
         <div className="adm-sidebar-brand">
           <div className="adm-sidebar-badge">
-            <IconShieldAlert size={18} />
+            <BrandLogo size={18} />
           </div>
           <div>
             <div className="adm-sidebar-title">SAHAYAK ADMIN</div>
@@ -203,8 +214,45 @@ export default function Supervisor({
           </div>
         </div>
 
+        {user && (
+          <div className="adm-user-card">
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#fff", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                {user.name}
+              </div>
+              <div style={{ fontSize: "0.7rem", color: "#94a3b8", fontFamily: "ui-monospace, monospace" }}>
+                {user.sahayak_id || "SHK-S-1001"}
+              </div>
+            </div>
+            <span style={{ fontSize: "0.65rem", fontWeight: 700, padding: "2px 7px", borderRadius: 999, background: "rgba(14,165,233,0.2)", color: "#38bdf8" }}>
+              ADMIN
+            </span>
+          </div>
+        )}
+
+        <div className="adm-nav-group-label">Command Center</div>
         <nav className="adm-nav">
-          {NAV_ITEMS.map(({ id, label, Icon, count, tone }) => (
+          {COMMAND_NAV.map(({ id, label, Icon, count, tone }) => (
+            <button
+              key={id}
+              type="button"
+              className={`adm-nav-item${section === id ? " active" : ""}`}
+              onClick={() => setSection(id)}
+            >
+              <span className="adm-nav-left">
+                <Icon size={16} />
+                <span>{label}</span>
+              </span>
+              {count !== null && (
+                <span className={`adm-nav-count${tone ? ` ${tone}` : ""}`}>{count}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="adm-nav-group-label">Operations</div>
+        <nav className="adm-nav">
+          {OPS_NAV.map(({ id, label, Icon, count, tone }) => (
             <button
               key={id}
               type="button"
@@ -240,16 +288,27 @@ export default function Supervisor({
           >
             <IconRefresh size={14} /> Refresh Data
           </button>
+          {onLogout && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ width: "100%", background: "rgba(239,68,68,0.12)", borderColor: "rgba(239,68,68,0.28)", color: "#fca5a5" }}
+              onClick={onLogout}
+            >
+              {t("logout")}
+            </button>
+          )}
         </div>
       </aside>
 
       {/* ── Main Admin Workspace ── */}
       <div className="adm-main">
         {/* Executive Topbar */}
-        <div className="adm-topbar">
+        <header className="adm-topbar">
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 4 }}>
-              <h1 className="page-title" style={{ margin: 0, fontSize: "1.35rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 2 }}>
+              <span className="small muted" style={{ fontWeight: 600 }}>Sahayak Admin /</span>
+              <h1 className="page-title" style={{ margin: 0, fontSize: "1.25rem" }}>
                 {activeNav.label}
               </h1>
               <span className="adm-status-pill">
@@ -260,17 +319,49 @@ export default function Supervisor({
               {sum ? `${sum.month} · ${t("adminSubtitle")}` : t("adminSubtitle")}
             </p>
           </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            {onOpenDiagnostics && (
+              <button
+                type="button"
+                className={`sync-pill ${syncStatusClass}`}
+                onClick={onOpenDiagnostics}
+                aria-label={t("diagTitle")}
+              >
+                <span className="sync-dot" />
+                <span className="sync-label-text">{syncStatusLabel}</span>
+              </button>
+            )}
+            {onLanguageChange && (
+              <div className="lang-wrap" title={t("chooseLang")}>
+                <IconGlobe size={15} />
+                <select
+                  className="lang-select"
+                  aria-label={t("chooseLang")}
+                  value={language}
+                  onChange={(e) => onLanguageChange(e.target.value)}
+                >
+                  {Object.entries(LANG_NAMES).map(([code, label]) => (
+                    <option key={code} value={code}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleExport} disabled={exporting}>
               {exporting ? t("syncing") : t("exportCsv")}
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={load}>
               <IconRefresh size={14} /> Sync
             </button>
+            {onLogout && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={onLogout}>
+                {t("logout")}
+              </button>
+            )}
           </div>
-        </div>
+        </header>
 
-        {err && <div className="alert-banner error"><span>{err}</span></div>}
+        <div className="adm-canvas">
+          {err && <div className="alert-banner error"><span>{err}</span></div>}
 
         {/* ── OVERVIEW (Executive Dashboard) ── */}
         {section === "overview" && (
@@ -946,6 +1037,7 @@ export default function Supervisor({
             </div>
           </section>
         )}
+        </div>
       </div>
     </div>
   );
