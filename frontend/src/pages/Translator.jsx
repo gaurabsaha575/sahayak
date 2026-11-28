@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getTranslatorPhrases, translateText } from "../api/client.js";
+import { browserTranslate, getTranslatorPhrases, translateText } from "../api/client.js";
 import {
   IconMic,
   IconStop,
@@ -43,6 +43,34 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
     const target_lang = speaker === "asha" ? patientLang : ashaLang;
 
     try {
+      // ── Step 1: Try browser-side Google Translate (fastest, most accurate) ──
+      // This runs directly from the user's browser, bypassing any backend network limits.
+      const browserResult = await browserTranslate(clean, source_lang, target_lang);
+
+      if (browserResult && browserResult.toLowerCase() !== clean.toLowerCase()) {
+        // Get English gloss too if source isn't English
+        const englishGloss =
+          source_lang === "en"
+            ? clean
+            : (await browserTranslate(clean, source_lang, "en")) || clean;
+        const entry = {
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          speaker,
+          source_lang,
+          target_lang,
+          original: clean,
+          translated: browserResult,
+          english_gloss: englishGloss,
+          mode: "live-translate",
+        };
+        setHistory((prev) => [entry, ...prev]);
+        if (autoSpeak && browserResult) {
+          voice.speak(browserResult, { lang: target_lang, fallbackText: englishGloss });
+        }
+        return;
+      }
+
+      // ── Step 2: Fallback to backend phrase bank (works fully offline) ──
       const res = await translateText(clean, source_lang, target_lang);
       const entry = {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -55,12 +83,15 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
         mode: res.mode,
       };
       setHistory((prev) => [entry, ...prev]);
-
-      if (autoSpeak && res.translated) {
+      if (autoSpeak && res.translated && res.mode !== "verbatim") {
         voice.speak(res.translated, {
           lang: target_lang,
           fallbackText: res.english_gloss || clean,
         });
+      }
+      // Show notice if we fell back to verbatim
+      if (res.mode === "verbatim") {
+        setErr("Could not translate — please check internet connection and try again.");
       }
     } catch (e) {
       setErr(e.message);

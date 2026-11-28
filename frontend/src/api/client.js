@@ -102,6 +102,31 @@ export const getTranslatorPhrases = () => req("/translator/phrases");
 export const translateText = (text, source_lang, target_lang) =>
   req("/translator/translate", { method: "POST", body: { text, source_lang, target_lang } });
 
+// ── Browser-side Google Translate (free endpoint, no API key) ──────────────
+// Called directly from the browser so it works even when Render backend is offline
+// or has outbound network restrictions. Falls back to null on any error.
+export async function browserTranslate(text, srcLang, tgtLang) {
+  if (!text || srcLang === tgtLang) return null;
+  try {
+    const url =
+      `https://translate.googleapis.com/translate_a/single` +
+      `?client=gtx&sl=${srcLang}&tl=${tgtLang}&dt=t&q=${encodeURIComponent(text)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (Array.isArray(data) && Array.isArray(data[0])) {
+      const translated = data[0]
+        .filter((p) => p && p[0])
+        .map((p) => p[0])
+        .join("");
+      return translated.trim() || null;
+    }
+  } catch {
+    // offline or blocked
+  }
+  return null;
+}
+
 // Doctor & Sahayak ID endpoints
 export const registerDoctor = (payload) =>
   req("/auth/doctor/register", { method: "POST", body: payload });

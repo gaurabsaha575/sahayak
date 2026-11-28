@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { checkinPatient, getPatient, previewCarePlan, translateText } from "../api/client.js";
+import { browserTranslate, checkinPatient, getPatient, previewCarePlan, translateText } from "../api/client.js";
 import CarePlanCard from "../components/CarePlanCard.jsx";
 import {
   IconCheck,
@@ -111,6 +111,14 @@ export default function PatientPortal({
   const sendMessageToAsha = async () => {
     if (!voiceNote.trim()) return;
     try {
+      // Try browser-side translation first (more reliable, no backend network dependency)
+      const browserResult = await browserTranslate(voiceNote, language, "en");
+      if (browserResult) {
+        setTranslatedNote(browserResult);
+        showToast?.("Message ready for ASHA worker");
+        return;
+      }
+      // Fallback to backend
       const tr = await translateText(voiceNote, language, "en");
       setTranslatedNote(tr.translated);
       showToast?.("Message ready for ASHA worker");
