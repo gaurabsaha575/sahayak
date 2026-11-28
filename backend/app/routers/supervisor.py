@@ -13,6 +13,12 @@ from app.services.store import _today, store
 router = APIRouter(prefix="/supervisor", tags=["supervisor"])
 
 
+def _csv_safe(value):
+    """Stop spreadsheet formula injection: cells starting with = + - @ are prefixed with a quote."""
+    text = "" if value is None else str(value)
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
 @router.get("/alerts")
 def alerts(user: dict = Depends(require_supervisor)):
     now = datetime.now(timezone.utc)
@@ -42,12 +48,15 @@ def alerts(user: dict = Depends(require_supervisor)):
 
 @router.post("/alerts/sos")
 def create_sos_alert(req: SosReferralRequest, user: dict = Depends(get_current_user)):
+    patient_id, patient_name = req.patient_id, req.patient_name
+    if user.get("role") == "patient":  # patients can only raise an SOS for themselves
+        patient_id, patient_name = user["sub"], user.get("name", "")
     alert = store.add_sos_alert(
-        patient_id=req.patient_id,
-        patient_name=req.patient_name,
-        village=req.village,
-        reason=req.reason,
-        helpline=req.helpline,
+        patient_id=patient_id,
+        patient_name=patient_name[:80],
+        village=req.village[:80],
+        reason=req.reason[:200],
+        helpline=req.helpline[:20],
     )
     store.record_audit(user["sub"], user["role"], "SOS_ALERT", alert["id"], f"Helpline={req.helpline}")
     return alert
@@ -126,13 +135,13 @@ def export_rch_csv(user: dict = Depends(require_supervisor)):
         "Iron Missed Weeks", "Vaccine Due", "Last Visit", "Next Visit",
     ])
     for p in store.list_patients():
-        writer.writerow([
+        writer.writerow([_csv_safe(v) for v in (
             p["id"], p["name"], p["category"], p.get("age") or "",
             p.get("pregnancy_month") or "", p.get("village", ""),
             p["risk"]["level"], p.get("bp_systolic") or "", p.get("bp_diastolic") or "",
             p.get("iron_missed_weeks") or 0, "Yes" if p.get("vaccine_due") else "No",
             p.get("last_visit", ""), p.get("next_visit", ""),
-        ])
+        )])
     store.record_audit(user["sub"], user["role"], "EXPORT_RCH_CSV", "patients")
     return Response(
         content=buf.getvalue(),

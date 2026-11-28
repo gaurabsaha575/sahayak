@@ -8,8 +8,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app.config import settings
 from app.models.schemas import LoginRequest, OtpRequest
 from app.services.security import (
+    _MAX_FAILED_GLOBAL,
     check_rate_limit,
     clear_failed_attempts,
+    client_ip,
     create_access_token,
     get_current_user,
     hash_pin,
@@ -46,32 +48,35 @@ _PENDING_OTPS: dict[str, tuple[str, float]] = {}
 
 
 def _find_patient(identifier: str) -> dict | None:
+    """Exact match only: patient id, full name, or full mobile number. Ambiguous matches return None."""
     ident = identifier.strip().lower()
     if not ident:
         return None
-    norm_ident = ident.replace(" ", "").replace("-", "")
+    digits = "".join(ch for ch in ident if ch.isdigit())
+    matches = []
     for p in store.list_patients():
-        norm_phone = (p.get("phone") or "").replace(" ", "").replace("-", "").lower()
+        phone = "".join(ch for ch in (p.get("phone") or "") if ch.isdigit())
         if (
             p["id"].lower() == ident
             or p["name"].lower() == ident
-            or (len(ident) >= 3 and ident in p["name"].lower())
-            or (norm_phone and norm_ident and (norm_ident == norm_phone or norm_phone.endswith(norm_ident)))
+            or (len(digits) >= 10 and phone and phone.endswith(digits[-10:]))
         ):
-            return p
-    return None
+            matches.append(p)
+    return matches[0] if len(matches) == 1 else None
 
 
 @router.post("/otp/request")
 def request_patient_otp(req: OtpRequest, request: Request):
-    ip = request.client.host if request.client else "local"
-    rate_key = f"otp:{ip}:{req.identifier.strip().lower()}"
+    ip = client_ip(request)
+    rate_key = f"otp:{ip}"
     check_rate_limit(rate_key)
 
     match = _find_patient(req.identifier)
     if not match:
         record_failed_attempt(rate_key)
-        raise HTTPException(status_code=404, detail="Patient record not found")
+        if settings.demo_mode:
+            raise HTTPException(status_code=404, detail="Patient record not found")
+        return {"sent": True, "expires_in": 300}  # same answer either way: no account enumeration
 
     code = f"{secrets.randbelow(9000) + 1000}"
     _PENDING_OTPS[match["id"]] = (code, time.time() + 300)
@@ -87,15 +92,19 @@ def request_patient_otp(req: OtpRequest, request: Request):
 @router.post("/login")
 def login(req: LoginRequest, request: Request):
     role = req.role.lower().strip()
-    ip = request.client.host if request.client else "local"
-    rate_key = f"login:{ip}:{role}:{req.identifier.strip().lower()}"
+    ip = client_ip(request)
+    # Keyed by IP and role (not by the typed identifier), so changing the name cannot reset the counter.
+    rate_key = f"login:{ip}:{role}"
+    global_key = f"login:global:{role}"
     check_rate_limit(rate_key)
+    check_rate_limit(global_key)
 
     if role in ("asha", "supervisor"):
         acct = STAFF_ACCOUNTS[role]
         pin = req.pin.strip()
         if not pin or not verify_pin(pin, acct["pin_hash"]):
             record_failed_attempt(rate_key)
+            record_failed_attempt(global_key, limit=_MAX_FAILED_GLOBAL)
             store.record_audit(req.identifier or role, role, "LOGIN_FAILED", role, "Invalid PIN")
             raise HTTPException(status_code=401, detail="Invalid worker PIN")
 
@@ -121,7 +130,9 @@ def login(req: LoginRequest, request: Request):
         match = _find_patient(req.identifier)
         if not match:
             record_failed_attempt(rate_key)
-            raise HTTPException(status_code=401, detail="Patient not found. Check your name or mobile number.")
+            raise HTTPException(status_code=401, detail="Invalid details or code")
+        patient_key = f"login:patient:{match['id']}"  # per-patient, so every spelling of the name shares one counter
+        check_rate_limit(patient_key)
 
         supplied = (req.otp or req.pin or "").strip()
         otp_entry = _PENDING_OTPS.get(match["id"])
@@ -132,11 +143,13 @@ def login(req: LoginRequest, request: Request):
 
         if not (valid_otp or valid_demo_pin):
             record_failed_attempt(rate_key)
+            record_failed_attempt(patient_key)
             store.record_audit(match["id"], "patient", "LOGIN_FAILED", match["id"], "Invalid OTP/PIN")
             raise HTTPException(status_code=401, detail="Invalid OTP or mobile verification code")
 
         _PENDING_OTPS.pop(match["id"], None)
         clear_failed_attempts(rate_key)
+        clear_failed_attempts(patient_key)
         token = create_access_token({
             "sub": match["id"],
             "role": "patient",

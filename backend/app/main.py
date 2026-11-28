@@ -8,8 +8,13 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
 from app.routers import auth, briefing, health, patients, supervisor, translator, visits
+from app.services.security import validate_production_config
 
-app = FastAPI(title=settings.app_name, version=settings.version)
+validate_production_config(settings.demo_mode)
+
+# API docs are handy for the demo; hide them when demo mode is off.
+_docs = {} if settings.demo_mode else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title=settings.app_name, version=settings.version, **_docs)
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,6 +32,9 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), geolocation=()"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     return response
 
 

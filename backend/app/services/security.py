@@ -17,7 +17,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 _SECRET_KEY = os.getenv("SAHAYAK_SECRET_KEY") or secrets.token_urlsafe(32)
 _TOKEN_TTL_MINUTES = int(os.getenv("SAHAYAK_TOKEN_TTL_MINUTES", "720"))
 _MAX_FAILED_LOGINS = 5
+_MAX_FAILED_GLOBAL = 20  # across all IPs for one role, stops distributed PIN guessing
 _LOCKOUT_SECONDS = 300
+_MAX_TRACKED_KEYS = 5000
 
 _bearer_scheme = HTTPBearer(auto_error=False)
 _failed_attempts: dict[str, list[float]] = defaultdict(list)
@@ -100,13 +102,46 @@ def check_rate_limit(key: str):
         raise HTTPException(status_code=429, detail=f"Too many failed attempts. Try again in {mins} min.")
 
 
-def record_failed_attempt(key: str):
+def _prune(now: float):
+    """Keep the in-memory limiter bounded so random identifiers cannot grow it forever."""
+    if len(_failed_attempts) <= _MAX_TRACKED_KEYS:
+        return
+    for k in [k for k, v in _failed_attempts.items() if not v or now - v[-1] > _LOCKOUT_SECONDS]:
+        _failed_attempts.pop(k, None)
+    for k in [k for k, t in _locked_until.items() if t < now]:
+        _locked_until.pop(k, None)
+    if len(_failed_attempts) > _MAX_TRACKED_KEYS:  # still too many: drop the oldest half
+        for k in list(_failed_attempts)[: len(_failed_attempts) // 2]:
+            _failed_attempts.pop(k, None)
+
+
+def record_failed_attempt(key: str, limit: int = _MAX_FAILED_LOGINS):
     now = time.time()
+    _prune(now)
     recent = [t for t in _failed_attempts[key] if now - t < _LOCKOUT_SECONDS]
     recent.append(now)
     _failed_attempts[key] = recent
-    if len(recent) >= _MAX_FAILED_LOGINS:
+    if len(recent) >= limit:
         _locked_until[key] = now + _LOCKOUT_SECONDS
+
+
+def reset_rate_limits():
+    """Clear limiter state (used by tests)."""
+    _failed_attempts.clear()
+    _locked_until.clear()
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else "local"
+
+
+def validate_production_config(demo_mode: bool):
+    """Refuse to start a non-demo deployment that still uses default secrets or PINs."""
+    if demo_mode:
+        return
+    missing = [n for n in ("SAHAYAK_SECRET_KEY", "SAHAYAK_ASHA_PIN", "SAHAYAK_ADMIN_PIN") if not os.getenv(n)]
+    if missing:
+        raise RuntimeError("SAHAYAK_DEMO_MODE is off but these are not set: " + ", ".join(missing))
 
 
 def clear_failed_attempts(key: str):
