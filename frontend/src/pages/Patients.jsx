@@ -76,16 +76,42 @@ export default function Patients({
     </div>
   );
 
+  /* Stats */
+  const redCount   = list.filter((p) => p.risk?.level === "red").length;
+  const amberCount = list.filter((p) => p.risk?.level === "amber").length;
+  const greenCount = list.filter((p) => p.risk?.level === "green").length;
+
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">{t("patientRegistry")} ({list.length})</h1>
-          <p className="page-subtitle">{t("registrySubtitle")}</p>
+      {/* Enterprise Page Head */}
+      <div className="adm-page-head">
+        <div className="adm-page-head-left">
+          <h1 className="adm-page-title">{t("patientRegistry")}</h1>
+          <p className="adm-page-sub">{t("registrySubtitle")}</p>
         </div>
         <button type="button" className="btn" onClick={() => setAddOpen(true)}>
           + {t("addPatientBtn")}
         </button>
+      </div>
+
+      {/* Stats strip */}
+      <div className="reg-stats-strip">
+        <div className="reg-stat-pill">
+          <span className="reg-stat-num">{list.length}</span>
+          <span className="reg-stat-lbl">{t("allRisk")}</span>
+        </div>
+        <div className="reg-stat-pill red">
+          <span className="reg-stat-num">{redCount}</span>
+          <span className="reg-stat-lbl">{t("filterRed")}</span>
+        </div>
+        <div className="reg-stat-pill amber">
+          <span className="reg-stat-num">{amberCount}</span>
+          <span className="reg-stat-lbl">{t("filterAmber")}</span>
+        </div>
+        <div className="reg-stat-pill green">
+          <span className="reg-stat-num">{greenCount}</span>
+          <span className="reg-stat-lbl">{t("filterRoutine")}</span>
+        </div>
       </div>
 
       <div className="master-detail">

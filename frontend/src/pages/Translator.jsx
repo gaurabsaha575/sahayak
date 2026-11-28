@@ -146,10 +146,10 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
 
   return (
     <div>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">{t("transTitle")}</h1>
-          <p className="page-subtitle">{t("transSubtitle")}</p>
+      <div className="adm-page-head">
+        <div className="adm-page-head-left">
+          <h1 className="adm-page-title">{t("transTitle")}</h1>
+          <p className="adm-page-sub">{t("transSubtitle")}</p>
         </div>
       </div>
 

@@ -1496,6 +1496,145 @@ label { display: block; font-size: var(--text-sm); font-weight: var(--font-weigh
 .lp-id-hint { font-size: 0.8rem; color: var(--ink-muted); margin-top: 10px; line-height: 1.4; }
 
 /* ================================================================
+   ENTERPRISE PAGE HEAD (shared across all portals)
+   ================================================================ */
+.adm-page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.adm-page-head-left { flex: 1; min-width: 0; }
+.adm-page-title { margin: 0; font-size: 1.35rem; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
+.adm-page-sub   { margin: 3px 0 0; font-size: 0.84rem; color: var(--ink-muted); }
+
+/* ================================================================
+   REGISTRY STATS STRIP (Patients.jsx)
+   ================================================================ */
+.reg-stats-strip { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.reg-stat-pill { display: flex; flex-direction: column; align-items: center; padding: 8px 18px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); min-width: 72px; }
+.reg-stat-pill.red   { background: #fef2f2; border-color: #fecaca; }
+.reg-stat-pill.amber { background: #fffbeb; border-color: #fde68a; }
+.reg-stat-pill.green { background: #f0fdf4; border-color: #bbf7d0; }
+.reg-stat-num { font-size: 1.3rem; font-weight: 800; line-height: 1; color: var(--ink); }
+.reg-stat-pill.red   .reg-stat-num { color: #b91c1c; }
+.reg-stat-pill.amber .reg-stat-num { color: #92400e; }
+.reg-stat-pill.green .reg-stat-num { color: #065f46; }
+.reg-stat-lbl { font-size: 0.72rem; font-weight: 600; color: var(--ink-muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.03em; }
+
+/* ================================================================
+   PATIENT DETAIL CARD (.pd-*)
+   ================================================================ */
+.pd-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 20px; box-shadow: var(--shadow-sm); }
+.pd-card.triage-red   { border-top: 3px solid #dc2626; }
+.pd-card.triage-amber { border-top: 3px solid #d97706; }
+.pd-back { margin-bottom: 12px; }
+
+/* Identity Row */
+.pd-identity-row { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+.pd-avatar { width: 48px; height: 48px; border-radius: 50%; font-size: 0.9rem; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+.pd-identity-info { flex: 1; min-width: 0; }
+.pd-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.pd-name { margin: 0; font-size: 1.15rem; font-weight: 800; color: var(--ink); }
+.pd-sahayak-id { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: var(--radius-full); background: var(--surface-subtle); border: 1px solid var(--border); color: var(--ink-muted); font-family: ui-monospace, monospace; }
+.pd-meta { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--ink-muted); flex-wrap: wrap; }
+.pd-meta-item { display: inline-flex; align-items: center; gap: 3px; }
+.pd-meta-sep { opacity: 0.4; }
+
+/* Actions */
+.pd-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+
+/* Vitals */
+.pd-vitals-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 18px; }
+.pd-vital-box { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; }
+.pd-vital-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); margin-bottom: 4px; }
+.pd-vital-value { font-size: 1.1rem; font-weight: 800; color: var(--ink); }
+.pd-vital-value.pd-vital-warn { color: #b91c1c; }
+.pd-vital-unit  { font-size: 0.72rem; color: var(--ink-muted); margin-top: 2px; }
+
+/* Sections */
+.pd-section { margin-bottom: 16px; }
+.pd-section-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); margin-bottom: 8px; margin-top: 16px; }
+.pd-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Care Plan Preview */
+.pd-care-plan-preview { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; }
+.pd-care-plan-urgency { font-size: 0.9rem; font-weight: 600; margin-bottom: 8px; }
+.pd-care-plan-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.pd-care-plan-steps li { font-size: 0.88rem; color: var(--ink); }
+
+/* Timeline */
+.pd-timeline { display: flex; flex-direction: column; gap: 0; }
+.pd-timeline-item { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.pd-timeline-item:last-child { border-bottom: none; }
+.pd-timeline-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); margin-top: 6px; flex-shrink: 0; }
+.pd-timeline-body { flex: 1; min-width: 0; }
+.pd-timeline-date { font-size: 0.88rem; font-weight: 700; color: var(--ink); }
+.pd-timeline-meta { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--ink-muted); margin-top: 2px; flex-wrap: wrap; }
+
+/* Delete zone */
+.pd-delete-zone { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.pd-confirm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pd-confirm-text { font-size: 0.88rem; color: var(--ink-muted); flex: 1; }
+
+/* Empty state */
+.pd-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px; text-align: center; }
+.pd-empty-icon { width: 56px; height: 56px; border-radius: 50%; background: var(--color-primary-tint); color: var(--color-primary-dark); display: grid; place-items: center; margin-bottom: 14px; }
+.pd-empty-title { font-weight: 700; color: var(--ink); margin: 0 0 4px; font-size: 1rem; }
+.pd-empty-sub   { font-size: 0.84rem; color: var(--ink-muted); margin: 0; }
+
+/* ================================================================
+   CARE PLAN CARD (.cp-*)
+   ================================================================ */
+.cp-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 20px; box-shadow: var(--shadow-sm); }
+.cp-card.triage-red { border-left: 3px solid #dc2626; }
+.cp-card.triage-amber { border-left: 3px solid #d97706; }
+.cp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.cp-header-left { display: flex; align-items: center; gap: 12px; }
+.cp-rx-icon { width: 40px; height: 40px; border-radius: var(--radius-md); background: var(--color-primary-tint); color: var(--color-primary-dark); display: grid; place-items: center; border: 1px solid rgba(11,110,93,.18); flex-shrink: 0; }
+.cp-title { margin: 0; font-size: 1rem; font-weight: 700; }
+.cp-meta { font-size: 0.8rem; color: var(--ink-muted); margin-top: 2px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cp-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.cp-urgency { padding: 10px 14px; border-radius: var(--radius-md); margin-bottom: 14px; display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; }
+.cp-urgency-red { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+.cp-urgency-amber { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+.cp-urgency-green { background: #f0fdf4; border: 1px solid #bbf7d0; color: #065f46; }
+.cp-section { margin-bottom: 14px; }
+.cp-section-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); margin-bottom: 8px; }
+.cp-steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.cp-step { display: flex; align-items: flex-start; gap: 10px; font-size: 0.9rem; }
+.cp-step-num { width: 22px; height: 22px; border-radius: 50%; background: var(--color-primary-tint); color: var(--color-primary-dark); font-size: 0.72rem; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+.cp-bullets { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.cp-bullets li { display: flex; align-items: flex-start; gap: 8px; font-size: 0.88rem; }
+.cp-bullet-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-primary); margin-top: 7px; flex-shrink: 0; }
+.cp-meds-card { background: var(--surface-subtle); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px; margin-bottom: 14px; }
+.cp-meds-text { font-size: 0.9rem; font-weight: 600; margin-top: 6px; }
+.cp-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.cp-disclaimer { font-size: 0.72rem; color: var(--ink-muted); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); line-height: 1.5; }
+.cp-empty { text-align: center; padding: 40px 20px; }
+.cp-empty-icon { width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%; background: var(--color-primary-tint); color: var(--color-primary-dark); display: grid; place-items: center; }
+.cp-empty-title { font-weight: 700; color: var(--ink); margin: 0 0 4px; }
+.cp-empty-sub { font-size: 0.84rem; color: var(--ink-muted); margin: 0; }
+
+/* ================================================================
+   PATIENT CARD (.pc-*)
+   ================================================================ */
+.pc-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s; position: relative; }
+.pc-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
+.pc-card.selected { border-color: var(--color-primary); box-shadow: 0 0 0 2px var(--color-primary-tint); }
+.pc-priority-stripe { position: absolute; top: 0; left: 0; width: 3px; height: 100%; background: #dc2626; }
+.pc-trigger { width: 100%; background: none; border: none; padding: 14px 14px 10px; cursor: pointer; text-align: left; }
+.pc-identity { display: flex; align-items: flex-start; gap: 12px; }
+.pc-avatar { width: 40px; height: 40px; border-radius: 50%; font-size: 0.82rem; font-weight: 800; display: grid; place-items: center; flex-shrink: 0; }
+.pc-info { flex: 1; min-width: 0; }
+.pc-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.pc-name { font-weight: 700; font-size: 0.98rem; color: var(--ink); }
+.pc-age { font-size: 0.78rem; color: var(--ink-muted); font-weight: 500; }
+.pc-meta { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--ink-muted); flex-wrap: wrap; }
+.pc-meta-item { display: inline-flex; align-items: center; gap: 3px; }
+.pc-meta-sep { opacity: 0.4; }
+.pc-sahayak-id { display: inline-block; margin-top: 4px; font-size: 0.72rem; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-full); background: var(--surface-subtle); border: 1px solid var(--border); color: var(--ink-muted); font-family: ui-monospace, monospace; }
+.pc-tags { padding: 0 14px 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 12px; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.pc-visit-label { font-size: 0.78rem; color: var(--ink-muted); }
+.pc-actions { display: flex; gap: 6px; }
+
+/* ================================================================
    ENTERPRISE ADMIN CONSOLE (Supervisor.jsx — Full-Viewport SaaS)
    ================================================================ */
 .adm-shell {

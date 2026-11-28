@@ -2,9 +2,8 @@ import { useT } from "../i18n/translations.js";
 import { IconMapPin, IconPhone, IconStethoscope } from "./Icons.jsx";
 import RiskBadge from "./RiskBadge.jsx";
 
-// Pure helper — accepts a pre-built `t` function so it can be called from non-component contexts too.
 export function formatCategoryDetail(p, t) {
-  if (!t) t = (k) => k; // safe no-op fallback
+  if (!t) t = (k) => k;
   if (p.category === "pregnant") {
     return p.pregnancy_month ? `${t("catPregnant")} · ${p.pregnancy_month}m` : t("catPregnant");
   }
@@ -27,6 +26,12 @@ function getInitials(name = "") {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
+const LEVEL_COLORS = {
+  red:   { bg: "#fef2f2", text: "#b91c1c", border: "#fecaca" },
+  amber: { bg: "#fffbeb", text: "#92400e", border: "#fde68a" },
+  green: { bg: "#f0fdf4", text: "#065f46", border: "#bbf7d0" },
+};
+
 export default function PatientCard({
   patient,
   language = "en",
@@ -39,89 +44,88 @@ export default function PatientCard({
   const t = useT(language);
   const level = patient.risk?.level || "green";
   const reasons = patient.risk?.reason_codes || [];
+  const colors = LEVEL_COLORS[level] || LEVEL_COLORS.green;
 
   return (
-    <article className={`patient-card triage-${level}${selected ? " selected" : ""}`}>
-      <div className="patient-card-top">
-        <button
-          type="button"
-          className="patient-card-trigger"
-          onClick={() => onSelect?.(patient)}
-        >
-          <div className={`avatar-circle ${level}`} aria-hidden="true">
+    <article className={`pc-card${selected ? " selected" : ""}`} data-level={level}>
+      {/* Priority stripe */}
+      {level === "red" && <div className="pc-priority-stripe" aria-hidden="true" />}
+
+      <button
+        type="button"
+        className="pc-trigger"
+        onClick={() => onSelect?.(patient)}
+      >
+        <div className="pc-identity">
+          <div
+            className="pc-avatar"
+            style={{ background: colors.bg, color: colors.text, border: `1.5px solid ${colors.border}` }}
+            aria-hidden="true"
+          >
             {getInitials(patient.name)}
           </div>
-          <div style={{ textAlign: "left", minWidth: 0, flex: 1 }}>
-            <h3 className="patient-name">
-              {patient.name}
-              {patient.age ? (
-                <span className="muted small" style={{ fontWeight: 500 }}>
-                  {" "}· {patient.age}
-                </span>
-              ) : null}
-            </h3>
-            <div className="patient-meta">
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                <IconMapPin size={13} /> {patient.village || "—"}
+          <div className="pc-info">
+            <div className="pc-name-row">
+              <span className="pc-name">{patient.name}</span>
+              {patient.age && (
+                <span className="pc-age">{patient.age}</span>
+              )}
+              <RiskBadge level={level} language={language} />
+            </div>
+            <div className="pc-meta">
+              <span className="pc-meta-item">
+                <IconMapPin size={12} /> {patient.village || "—"}
               </span>
-              <span>·</span>
+              <span className="pc-meta-sep">·</span>
               <span>{formatCategoryDetail(patient, t)}</span>
             </div>
             {patient.sahayak_id && (
-              <div className="sahayak-id-tag">{patient.sahayak_id}</div>
+              <span className="pc-sahayak-id">{patient.sahayak_id}</span>
             )}
           </div>
-        </button>
-        <RiskBadge level={level} language={language} />
-      </div>
+        </div>
+      </button>
 
+      {/* Clinical tags */}
       {(reasons.length > 0 || patient.vaccine_due || (patient.bp_systolic && patient.bp_diastolic)) && (
-        <div className="tag-row">
+        <div className="pc-tags">
           {patient.bp_systolic && patient.bp_diastolic && (
-            <span className="status-tag">
-              BP {patient.bp_systolic}/{patient.bp_diastolic}
-            </span>
+            <span className="status-tag">BP {patient.bp_systolic}/{patient.bp_diastolic}</span>
           )}
           {reasons.map((code) => (
             <span
               key={code}
-              className={`status-tag ${level === "red" ? "urgent" : level === "amber" ? "warn" : ""}`}
+              className={`status-tag ${level === "red" ? "red" : level === "amber" ? "amber" : ""}`}
             >
               {t(`sym_${code}`) !== `sym_${code}` ? t(`sym_${code}`) : code}
             </span>
           ))}
           {patient.vaccine_due && !reasons.includes("vaccine_due") && (
-            <span className="status-tag warn">{t("vaccineDue")}</span>
+            <span className="status-tag amber">{t("vaccineDue")}</span>
           )}
         </div>
       )}
 
-      <div className="patient-card-actions">
-        <span className="muted small">
+      <div className="pc-footer">
+        <span className="pc-visit-label">
           {showNextVisit
-            ? `${t("nextVisit")}: ${patient.next_visit}`
-            : `${t("lastVisit")}: ${patient.last_visit}`}
+            ? `${t("nextVisit")}: ${patient.next_visit || "—"}`
+            : `${t("lastVisit")}: ${patient.last_visit || "—"}`}
         </span>
-        <div className="quick-actions">
+        <div className="pc-actions">
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCall?.(patient);
-            }}
+            onClick={(e) => { e.stopPropagation(); onCall?.(patient); }}
           >
-            <IconPhone size={14} /> {t("call")}
+            <IconPhone size={13} /> {t("call")}
           </button>
           <button
             type="button"
             className="btn btn-sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onStartVisit?.(patient);
-            }}
+            onClick={(e) => { e.stopPropagation(); onStartVisit?.(patient); }}
           >
-            <IconStethoscope size={14} /> {t("startVisit")}
+            <IconStethoscope size={13} /> {t("startVisit")}
           </button>
         </div>
       </div>

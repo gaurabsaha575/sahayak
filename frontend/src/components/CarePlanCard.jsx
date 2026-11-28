@@ -15,14 +15,12 @@ export default function CarePlanCard({
 
   if (!carePlan) {
     return (
-      <div className="empty-state">
-        <div style={{ display: "inline-flex", marginBottom: 8 }} className="rx-symbol">
-          <IconRx size={20} />
+      <div className="cp-empty">
+        <div className="cp-empty-icon">
+          <IconRx size={22} />
         </div>
-        <p style={{ margin: 0, fontWeight: 700 }}>{t("autoRxTitle")}</p>
-        <p className="small muted" style={{ marginTop: 6 }}>
-          {t("autoRxEmpty")}
-        </p>
+        <p className="cp-empty-title">{t("autoRxTitle")}</p>
+        <p className="cp-empty-sub">{t("autoRxEmpty")}</p>
       </div>
     );
   }
@@ -50,76 +48,89 @@ export default function CarePlanCard({
   };
 
   return (
-    <section className={`rx-sheet triage-${level}`} aria-label={t("autoRxTitle")}>
-      <div className="rx-header">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <div className="rx-symbol">
-            <IconRx size={19} />
+    <section className={`cp-card triage-${level}`} aria-label={t("autoRxTitle")}>
+      {/* Header */}
+      <div className="cp-header">
+        <div className="cp-header-left">
+          <div className="cp-rx-icon">
+            <IconRx size={18} />
           </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: "1.05rem" }}>{t("autoRxTitle")}</h3>
-            <div className="small muted">
-              {carePlan.patient_name} · {carePlan.date} · {t("nextVisit")}: {carePlan.follow_up_date}
+            <h3 className="cp-title">{t("autoRxTitle")}</h3>
+            <div className="cp-meta">
+              {carePlan.patient_name && <span>{carePlan.patient_name}</span>}
+              {carePlan.date && <><span>·</span><span>{carePlan.date}</span></>}
+              {carePlan.follow_up_date && (
+                <><span>·</span><span>{t("nextVisit")}: <strong>{carePlan.follow_up_date}</strong></span></>
+              )}
             </div>
           </div>
         </div>
         <RiskBadge level={level} language={language} />
       </div>
 
-      <div className="tag-row" style={{ marginTop: 10 }}>
-        {(carePlan.tags || []).map((tag) => (
-          <span key={tag} className={`status-tag ${level === "red" ? "urgent" : level === "amber" ? "warn" : ""}`}>
-            {tag}
-          </span>
-        ))}
-        {carePlan.requires_clinician_verification && (
-          <span className="status-tag warn">{t("clinicianVerify")}</span>
-        )}
+      {/* Tags row */}
+      {(carePlan.tags || []).length > 0 && (
+        <div className="cp-tags">
+          {(carePlan.tags || []).map((tag) => (
+            <span key={tag} className={`status-tag ${level === "red" ? "red" : level === "amber" ? "amber" : ""}`}>
+              {tag}
+            </span>
+          ))}
+          {carePlan.requires_clinician_verification && (
+            <span className="status-tag amber">{t("clinicianVerify")}</span>
+          )}
+        </div>
+      )}
+
+      {/* Referral Urgency Banner */}
+      <div className={`cp-urgency cp-urgency-${level}`}>
+        <strong>{t("rxPlan")}</strong>
+        <span>{carePlan.referral_urgency}</span>
       </div>
 
-      <div
-        className={`alert-banner ${level === "red" ? "error" : "info"}`}
-        style={{ marginTop: 12, marginBottom: 10 }}
-      >
-        <span>
-          <strong>{t("rxPlan")}</strong> {carePlan.referral_urgency}
-        </span>
-      </div>
-
+      {/* Protocol Steps */}
       {carePlan.protocol_steps?.length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <div className="vital-label">{t("rxActions")}</div>
-          <ul className="rx-list">
+        <div className="cp-section">
+          <div className="cp-section-label">{t("rxActions")}</div>
+          <ol className="cp-steps">
             {carePlan.protocol_steps.map((act, i) => (
-              <li key={i}>{act}</li>
+              <li key={i} className="cp-step">
+                <span className="cp-step-num">{i + 1}</span>
+                <span>{act}</span>
+              </li>
             ))}
-          </ul>
+          </ol>
         </div>
       )}
 
+      {/* Counseling */}
       {carePlan.counseling?.length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <div className="vital-label">{t("rxCounseling")}</div>
-          <ul className="rx-list">
+        <div className="cp-section">
+          <div className="cp-section-label">{t("rxCounseling")}</div>
+          <ul className="cp-bullets">
             {carePlan.counseling.map((c, i) => (
-              <li key={i}>{c}</li>
+              <li key={i}>
+                <span className="cp-bullet-dot" />
+                {c}
+              </li>
             ))}
           </ul>
         </div>
       )}
 
+      {/* Supplements */}
       {carePlan.supplements_guidance && (
-        <div className="rx-med-card" style={{ marginTop: 12 }}>
-          <div className="vital-label">{t("rxMeds")}</div>
-          <div className="small" style={{ marginTop: 4, fontWeight: 600 }}>
-            {carePlan.supplements_guidance}
-          </div>
+        <div className="cp-meds-card">
+          <div className="cp-section-label">{t("rxMeds")}</div>
+          <div className="cp-meds-text">{carePlan.supplements_guidance}</div>
         </div>
       )}
 
+      {/* Custom Note */}
       {onCustomNoteChange && (
-        <div style={{ marginTop: 12 }}>
-          <label className="vital-label" htmlFor="rx-extra-note">
+        <div className="cp-section">
+          <label className="cp-section-label" htmlFor="rx-extra-note">
             {t("rxExtraNote")}
           </label>
           <input
@@ -132,7 +143,8 @@ export default function CarePlanCard({
         </div>
       )}
 
-      <div className="quick-actions no-print" style={{ marginTop: 14, flexWrap: "wrap" }}>
+      {/* Actions */}
+      <div className="cp-actions no-print">
         <button
           type="button"
           className="btn btn-secondary btn-sm"
@@ -145,11 +157,11 @@ export default function CarePlanCard({
                 })
           }
         >
-          {voice?.speaking ? <IconStop size={14} /> : <IconVolume size={15} />}
+          {voice?.speaking ? <IconStop size={13} /> : <IconVolume size={14} />}
           {voice?.speaking ? t("stopAudio") : t("readRxAloud")}
         </button>
         <button type="button" className="btn btn-secondary btn-sm" onClick={copySummary}>
-          {copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+          {copied ? <IconCheck size={13} /> : <IconCopy size={13} />}
           {copied ? t("copiedRx") : t("copyRx")}
         </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
@@ -157,7 +169,10 @@ export default function CarePlanCard({
         </button>
       </div>
 
-      <div className="rx-disclaimer">{carePlan.disclaimer}</div>
+      {/* Disclaimer */}
+      {carePlan.disclaimer && (
+        <div className="cp-disclaimer">{carePlan.disclaimer}</div>
+      )}
     </section>
   );
 }
