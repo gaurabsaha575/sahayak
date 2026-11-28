@@ -16,35 +16,66 @@ function splitSentences(text) {
   return parts.length ? parts : [text];
 }
 
+function normLang(lang = "") {
+  return lang.toLowerCase().replace(/_/g, "-");
+}
+
+function scoreIndianVoice(v, targetLocale, prefix) {
+  const lang = normLang(v.lang);
+  const name = (v.name || "").toLowerCase();
+  let score = 0;
+
+  if (lang === targetLocale) score += 100;
+  else if (lang.startsWith(`${prefix}-`) || lang === prefix) score += 70;
+  else if (lang === "en-in" || name.includes("india") || name.includes("indian")) score += 45;
+  else if (lang.startsWith("en")) score += 10;
+
+  // Prefer natural / neural / Google / Edge Indian voices over legacy desktop TTS
+  if (name.includes("natural") || name.includes("neural") || name.includes("online")) score += 40;
+  if (name.includes("google")) score += 32;
+  if (/(neerja|swara|kavya|sapna|shruti|veena|lekha|heera|priya|ananya|aditi|raveena|kanya)/.test(name)) {
+    score += 24;
+  } else if (/(prabhat|madhur|rishi|ravi|hemant|kalpana)/.test(name)) {
+    score += 14;
+  }
+  if (name.includes("india") || name.includes("indian") || name.includes("-in")) score += 12;
+  if (name.includes("espeak")) score -= 40;
+
+  return score;
+}
+
 function pickVoice(voices, langCode) {
   if (!voices.length) return { voice: null, native: true };
-  const targetLocale = (LOCALE[langCode] || "en-IN").toLowerCase();
+  const targetLocale = normLang(LOCALE[langCode] || "en-IN");
   const prefix = targetLocale.split("-")[0];
 
-  const exact = voices.find((v) => v.lang.toLowerCase() === targetLocale);
-  if (exact) return { voice: exact, native: true };
+  const nativeMatches = voices.filter((v) => {
+    const lang = normLang(v.lang);
+    return lang === targetLocale || lang.startsWith(`${prefix}-`) || lang === prefix;
+  });
 
-  const byPrefix = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
-  if (byPrefix) return { voice: byPrefix, native: true };
+  if (nativeMatches.length) {
+    const sorted = [...nativeMatches].sort(
+      (a, b) => scoreIndianVoice(b, targetLocale, prefix) - scoreIndianVoice(a, targetLocale, prefix)
+    );
+    return { voice: sorted[0], native: true };
+  }
 
-  const localEnIn = voices.find((v) => v.lang.toLowerCase() === "en-in" && v.localService);
-  if (localEnIn) return { voice: localEnIn, native: prefix === "en" };
-
-  const enIn = voices.find((v) => v.lang.toLowerCase() === "en-in");
-  if (enIn) return { voice: enIn, native: prefix === "en" };
-
-  const enAny = voices.find((v) => v.lang.toLowerCase().startsWith("en"));
-  return { voice: enAny || voices[0], native: prefix === "en" };
+  // Fallback: pick the best Indian English voice available on the device
+  const sortedFallback = [...voices].sort(
+    (a, b) => scoreIndianVoice(b, "en-in", "en") - scoreIndianVoice(a, "en-in", "en")
+  );
+  return { voice: sortedFallback[0], native: prefix === "en" };
 }
 
 function pickLocalFallbackVoice(voices) {
-  return (
-    voices.find((v) => v.lang.toLowerCase() === "en-in" && v.localService) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith("en") && v.localService) ||
-    voices.find((v) => v.lang.toLowerCase().startsWith("en")) ||
-    voices[0] ||
-    null
-  );
+  if (!voices.length) return null;
+  const localOrEn = voices.filter((v) => v.localService || normLang(v.lang).startsWith("en"));
+  const pool = localOrEn.length ? localOrEn : voices;
+  return [...pool].sort((a, b) => {
+    const localBonus = (b.localService ? 15 : 0) - (a.localService ? 15 : 0);
+    return localBonus + scoreIndianVoice(b, "en-in", "en") - scoreIndianVoice(a, "en-in", "en");
+  })[0];
 }
 
 export function useVoice(defaultLanguage = "en") {

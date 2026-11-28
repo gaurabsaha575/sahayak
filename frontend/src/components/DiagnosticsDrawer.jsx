@@ -36,68 +36,81 @@ export default function DiagnosticsDrawer({
 
   if (!open) return null;
 
+  const isOnline = Boolean(health);
+
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={t("diagTitle")}>
+    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label={t("synced")}>
       <aside className="drawer-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="panel-header">
+        <div className="drawer-header">
           <div>
-            <h2>{t("diagTitle")}</h2>
+            <h2 className="drawer-title" style={{ margin: 0 }}>{t("synced")}</h2>
+            <p className="small muted" style={{ margin: "2px 0 0" }}>
+              {isOnline ? "Cloud sync active" : t("offline")}
+            </p>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t("cancel")}>
             <IconX size={18} />
           </button>
         </div>
 
-        <div className="panel-body">
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {error && (
-            <div className="alert-banner error" style={{ marginBottom: 0 }}>
-              <span>{t("offline")}: {error}</span>
+            <div className="alert-banner warn" style={{ marginBottom: 0 }}>
+              <span>{t("offline")} — changes are saved on this device and will sync automatically.</span>
             </div>
           )}
 
-          <div className="kv-list">
-            <div className="kv-row">
-              <span className="muted">Backend</span>
-              <strong>{health ? `Backend ${health.status}` : t("offline")}</strong>
+          <div className="card card-compact" style={{ background: "var(--surface-subtle)", boxShadow: "none" }}>
+            <div className="diag-row">
+              <span className="diag-label">Connection</span>
+              <span className="diag-value" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <span
+                  className="sync-dot"
+                  style={{ background: isOnline ? "var(--color-green)" : "var(--color-red)" }}
+                />
+                {isOnline ? "Online" : t("offline")}
+              </span>
             </div>
-            <div className="kv-row">
-              <span className="muted">Engine</span>
-              <strong>Engine: {health?.engine || "rule-based"}</strong>
+            <div className="diag-row">
+              <span className="diag-label">Last synced</span>
+              <span className="diag-value">{lastSyncedLabel}</span>
             </div>
-            <div className="kv-row">
-              <span className="muted">Storage</span>
-              <strong>{health?.storage || "local"}</strong>
+            <div className="diag-row">
+              <span className="diag-label">Pending records</span>
+              <span className="diag-value">
+                {pendingSyncCount === 0 ? "All caught up" : `${pendingSyncCount} ${t("pending")}`}
+              </span>
             </div>
-            <div className="kv-row">
-              <span className="muted">Version</span>
-              <strong>{health?.version || "—"}</strong>
-            </div>
-            <div className="kv-row">
-              <span className="muted">Sync</span>
-              <strong>{lastSyncedLabel} ({pendingSyncCount} {t("pending")})</strong>
-            </div>
+            {health?.version && (
+              <div className="diag-row">
+                <span className="diag-label">App version</span>
+                <span className="diag-value">v{health.version}</span>
+              </div>
+            )}
           </div>
 
-          <button type="button" className="btn" onClick={onSyncNow} disabled={syncing}>
-            <IconRefresh size={15} /> {syncing ? t("syncing") : t("synced")}
+          <button type="button" className="btn" style={{ width: "100%" }} onClick={onSyncNow} disabled={syncing}>
+            <IconRefresh size={15} /> {syncing ? t("syncing") : "Sync now"}
           </button>
 
-          <div style={{ marginTop: 8 }}>
-            <div className="vital-label" style={{ marginBottom: 8 }}>
-              {t("rulebook")} ({rules.length || 9})
-            </div>
-            <div className="kv-list">
-              {rules.map((r) => (
-                <div className="kv-row" key={r.id} style={{ alignItems: "flex-start" }}>
-                  <div>
-                    <strong>{r.id}</strong>{" "}
-                    <span className="small muted">{r.description}</span>
+          {rules.length > 0 && (
+            <div style={{ marginTop: 4 }}>
+              <div className="vital-label" style={{ marginBottom: 8 }}>
+                {t("rulebook")} ({rules.length})
+              </div>
+              <div className="kv-list">
+                {rules.map((r) => (
+                  <div className="kv-row" key={r.id}>
+                    <div style={{ minWidth: 0 }}>
+                      <strong style={{ fontSize: "0.82rem" }}>{r.id}</strong>{" "}
+                      <span className="small muted">{r.description}</span>
+                    </div>
+                    <RiskBadge level={r.level} language={language} />
                   </div>
-                  <RiskBadge level={r.level} language={language} />
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </aside>
     </div>

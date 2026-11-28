@@ -6,13 +6,19 @@
 /* ── Master-Detail (Briefing + Patients) ──────────────────────── */
 .master-detail {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sp-5);
+  width: 100%;
+  min-width: 0;
+}
+
+.master-detail > * {
+  min-width: 0;
 }
 
 @media (min-width: 900px) {
   .master-detail {
-    grid-template-columns: 380px 1fr;
+    grid-template-columns: minmax(360px, 420px) minmax(0, 1fr);
     align-items: start;
   }
   .detail-pane {

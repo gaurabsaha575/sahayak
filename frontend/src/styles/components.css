@@ -4,12 +4,18 @@
    ================================================================ */
 
 /* ── Patient card internal layout ─────────────────────────────── */
+.patient-card {
+  width: 100%;
+  min-width: 0;
+}
+
 .patient-card-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--sp-2);
   padding: var(--sp-4) var(--sp-4) var(--sp-3);
+  min-width: 0;
 }
 
 .patient-card .tag-row {
@@ -22,9 +28,45 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: var(--sp-2) var(--sp-4) var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
   border-top: 1px solid var(--border);
   flex-wrap: wrap;
+}
+
+@media (max-width: 520px) {
+  .patient-card-top {
+    padding: var(--sp-3) var(--sp-3) var(--sp-2);
+  }
+  .patient-card .tag-row {
+    padding: 0 var(--sp-3) var(--sp-2);
+  }
+  .patient-card-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-2);
+    padding: var(--sp-2) var(--sp-3) var(--sp-3);
+  }
+  .patient-card-actions .quick-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--sp-2);
+    width: 100%;
+  }
+  .patient-card-actions .quick-actions .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+  .risk-badge {
+    font-size: 0.65rem;
+    padding: 3px 8px;
+  }
+  .briefing-studio {
+    padding: var(--sp-4);
+  }
+  .section-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 
 .mobile-only-back {

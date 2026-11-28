@@ -51,7 +51,7 @@ export default function PatientCard({
           <div className={`avatar-circle ${level}`} aria-hidden="true">
             {getInitials(patient.name)}
           </div>
-          <div style={{ textAlign: "left" }}>
+          <div style={{ textAlign: "left", minWidth: 0, flex: 1 }}>
             <h3 className="patient-name">
               {patient.name}
               {patient.age ? (
