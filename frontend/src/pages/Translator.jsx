@@ -73,7 +73,7 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
     setActiveSpeaker(speaker);
     voice.listen({
       lang,
-      continuous: false,
+      continuous: true,
       onFinal: (committed) => {
         if (speaker === "asha") setAshaInput(committed);
         else setPatientInput(committed);

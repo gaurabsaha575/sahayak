@@ -362,6 +362,7 @@ export function useVoice(defaultLanguage = "en") {
       r.maxAlternatives = 1;
 
       let committed = "";
+      let latestInterim = "";
 
       r.onstart = () => {
         playChime("mic");
@@ -383,6 +384,7 @@ export function useVoice(defaultLanguage = "en") {
           committed = committed ? `${committed} ${newlyFinal}` : newlyFinal;
           opts.onFinal?.(committed, newlyFinal);
         }
+        latestInterim = interim.trim();
         setInterimText(interim);
         opts.onInterim?.(committed, interim);
       };
@@ -403,10 +405,14 @@ export function useVoice(defaultLanguage = "en") {
       };
 
       r.onend = () => {
+        const fullText = [committed, latestInterim].filter(Boolean).join(" ").trim();
+        if (fullText && fullText !== committed) {
+          opts.onFinal?.(fullText, latestInterim);
+        }
         cleanupMicMeter();
         setListening(false);
         setInterimText("");
-        opts.onEnd?.(committed);
+        opts.onEnd?.(fullText);
       };
 
       recRef.current = r;
