@@ -758,21 +758,25 @@ label { display: block; font-size: var(--text-sm); font-weight: var(--font-weigh
   box-shadow: var(--shadow-sm);
   overflow: hidden;
   display: flex;
-  border-left: 4px solid var(--color-green-border);
+  flex-direction: column;
+  border-left: 4px solid var(--color-green);
   transition: transform var(--duration-base) var(--ease-out),
               box-shadow var(--duration-base) var(--ease-out),
               border-color var(--duration-base) var(--ease-out);
 }
 .patient-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
 .patient-card.selected { box-shadow: 0 0 0 2px var(--color-primary), var(--shadow-md); }
-.patient-card.risk-red   { border-left-color: var(--color-red); }
-.patient-card.risk-amber { border-left-color: var(--color-amber); }
-.patient-card.risk-green { border-left-color: var(--color-green); }
+.patient-card.risk-red,
+.patient-card.triage-red   { border-left-color: var(--color-red); }
+.patient-card.risk-amber,
+.patient-card.triage-amber { border-left-color: var(--color-amber); }
+.patient-card.risk-green,
+.patient-card.triage-green { border-left-color: var(--color-green); }
 
 .patient-card-trigger {
   display: flex; align-items: center; gap: var(--sp-3);
   background: none; border: none;
-  padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-3);
+  padding: 0;
   cursor: pointer; color: inherit; text-align: left;
   flex: 1; min-width: 0;
 }
