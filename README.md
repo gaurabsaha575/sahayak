@@ -14,7 +14,7 @@ You need Python 3.10+ and Node 18+.
 ```bash
 cd backend
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate       
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
@@ -67,9 +67,6 @@ docs/       Notes and screenshots
 ```
 
 API docs are available at http://localhost:8000/docs when the backend is running.
-
-
-Leave it empty to use the rule-based engine.
 
 ## Limitations
 

@@ -21,10 +21,11 @@ def test_extract_then_confirm_flow():
     r = client.post("/api/visits/extract", json={"transcript": "Lakshmi, seven months, BP high, feet swollen", "language": "kn"})
     body = r.json()
     assert body["risk"]["level"] == "red" and "ಸರಿಯೇ" in body["readback"]
-    assert "prescription" in body and body["prescription"]["medications"]
+    assert "care_plan" in body and body["care_plan"]["protocol_steps"]
+    assert body["care_plan"]["requires_clinician_verification"] is True
     c = client.post("/api/visits/confirm", json={"fields": body["fields"], "language": "en"}).json()
     assert c["patient"]["id"] == "p1"
-    assert "prescription" in c
+    assert "care_plan" in c
 
 
 def test_correction_endpoint():
@@ -51,7 +52,7 @@ def test_delete_patient():
 
 def test_sos_referral_rules_and_sync():
     rules = client.get("/api/supervisor/rules").json()
-    assert len(rules["rules"]) == 9
+    assert len(rules["rules"]) == 18
 
     sos = client.post(
         "/api/supervisor/alerts/sos",
@@ -85,16 +86,19 @@ def test_sos_referral_rules_and_sync():
     assert sync_res.json()["synced"] == 1
 
 
-def test_auto_prescription_and_translator_endpoints():
-    rx_res = client.post(
-        "/api/visits/prescription",
+def test_auto_care_plan_and_translator_endpoints():
+    plan_res = client.post(
+        "/api/visits/care-plan",
         json={"transcript": "Radha 7 months pregnant bp 150 95 feet swelling iron tablets not taken 2 weeks", "language": "en"},
     )
-    assert rx_res.status_code == 200
-    rx_body = rx_res.json()
-    assert rx_body["fields"]["patient_name"] == "Radha"
-    assert rx_body["risk"]["level"] == "red"
-    assert any("IFA" in m["name"] for m in rx_body["prescription"]["medications"])
+    assert plan_res.status_code == 200
+    plan_body = plan_res.json()
+    assert plan_body["fields"]["patient_name"] == "Radha"
+    assert plan_body["risk"]["level"] == "red"
+    plan = plan_body["care_plan"]
+    assert plan["requires_clinician_verification"] is True
+    assert "Supplements as advised by ANM / PHC doctor" in plan["supplements_guidance"]
+    assert "medications" not in plan
 
     phrases = client.get("/api/translator/phrases").json()
     assert "kn" in phrases["languages"] and len(phrases["phrases"]) >= 10

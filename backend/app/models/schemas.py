@@ -20,10 +20,10 @@ class ConfirmRequest(BaseModel):
     transcript: str | None = None
     village: str | None = None
     phone: str | None = None
-    prescription: dict[str, Any] | None = None
+    care_plan: dict[str, Any] | None = None
 
 
-class PrescriptionPreviewRequest(BaseModel):
+class CarePlanPreviewRequest(BaseModel):
     transcript: str = ""
     fields: dict[str, Any] | None = None
     language: str = "en"

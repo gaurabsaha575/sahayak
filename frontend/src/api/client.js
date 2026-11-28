@@ -23,8 +23,8 @@ export const extractVisit = (transcript, language) =>
   req("/visits/extract", { method: "POST", body: { transcript, language } });
 export const correctVisit = (fields, correction, language) =>
   req("/visits/correct", { method: "POST", body: { fields, correction, language } });
-export const previewPrescription = (payload) =>
-  req("/visits/prescription", { method: "POST", body: payload });
+export const previewCarePlan = (payload) =>
+  req("/visits/care-plan", { method: "POST", body: payload });
 export const confirmVisit = (fields, language, extra = {}) =>
   req("/visits/confirm", { method: "POST", body: { fields, language, ...extra } });
 export const syncBatch = (operations) =>

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
 from app.models.schemas import CreatePatientRequest, PatientCheckinRequest
-from app.services import narration, prescription
+from app.services import care_plan, narration
 from app.services.store import store
 
 router = APIRouter(prefix="/patients", tags=["patients"])
@@ -37,11 +37,11 @@ def checkin_patient(pid: str, req: PatientCheckinRequest):
     )
     if not updated:
         raise HTTPException(404, "Patient not found")
-    rx = prescription.generate_prescription(updated, updated["risk"], req.language)
+    plan = care_plan.generate_care_plan(updated, updated["risk"], req.language)
     return {
         "patient": updated,
         "guidance": narration.risk_message(updated["risk"], req.language),
-        "prescription": rx,
+        "care_plan": plan,
     }
 
 

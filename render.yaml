@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: sahayak
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health

@@ -3,13 +3,13 @@ from datetime import datetime, timezone
 from fastapi import APIRouter
 
 from app.models.schemas import (
+    CarePlanPreviewRequest,
     ConfirmRequest,
     CorrectRequest,
     ExtractRequest,
-    PrescriptionPreviewRequest,
     SyncBatchRequest,
 )
-from app.services import extractor, i18n, narration, prescription, risk
+from app.services import care_plan, extractor, i18n, narration, risk
 from app.services.store import store
 
 router = APIRouter(prefix="/visits", tags=["visits"])
@@ -23,7 +23,7 @@ def _package(fields: dict, lang: str, low_confidence: bool = False) -> dict:
     ask = narration.ask_for(missing, lang)
     summary = narration.summary(fields, lang)
     readback = i18n.t("not_heard", lang) if low_confidence else f"{summary} {i18n.t('confirm_q', lang)}"
-    rx = prescription.generate_prescription(fields, r, lang)
+    plan = care_plan.generate_care_plan(fields, r, lang)
     return {
         "fields": fields,
         "risk": r,
@@ -35,7 +35,7 @@ def _package(fields: dict, lang: str, low_confidence: bool = False) -> dict:
         "ask": ask,
         "low_confidence": low_confidence,
         "engine": "rule-based",
-        "prescription": rx,
+        "care_plan": plan,
     }
 
 
@@ -57,8 +57,8 @@ def correct(req: CorrectRequest):
     return _package(fields, req.language)
 
 
-@router.post("/prescription")
-def preview_prescription(req: PrescriptionPreviewRequest):
+@router.post("/care-plan")
+def preview_care_plan(req: CarePlanPreviewRequest):
     if req.fields:
         fields = req.fields
     else:
@@ -68,13 +68,13 @@ def preview_prescription(req: PrescriptionPreviewRequest):
     return {
         "fields": fields,
         "risk": r,
-        "prescription": prescription.generate_prescription(fields, r, req.language),
+        "care_plan": care_plan.generate_care_plan(fields, r, req.language),
     }
 
 
 @router.post("/confirm")
 def confirm(req: ConfirmRequest):
-    rx = req.prescription or prescription.generate_prescription(
+    plan = req.care_plan or care_plan.generate_care_plan(
         req.fields, risk.assess(req.fields), req.language
     )
     patient = store.save_visit(
@@ -82,13 +82,13 @@ def confirm(req: ConfirmRequest):
         transcript=req.transcript,
         village=req.village,
         phone=req.phone,
-        prescription=rx,
+        care_plan=plan,
     )
     return {
         "patient": patient,
         "alert_text": narration.risk_message(patient["risk"], req.language),
         "reason": narration.reason_text(patient["risk"], req.language),
-        "prescription": rx,
+        "care_plan": plan,
     }
 
 
@@ -103,7 +103,7 @@ def sync_offline_batch(req: SyncBatchRequest):
                 transcript=op.payload.get("transcript"),
                 village=op.payload.get("village"),
                 phone=op.payload.get("phone"),
-                prescription=op.payload.get("prescription"),
+                care_plan=op.payload.get("care_plan"),
             )
             results.append({"id": op.id, "status": "synced", "patient_id": patient["id"]})
         elif op.type == "alert_action":

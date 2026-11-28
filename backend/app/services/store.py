@@ -290,7 +290,7 @@ class Store:
         transcript: str | None = None,
         village: str | None = None,
         phone: str | None = None,
-        prescription: dict | None = None,
+        care_plan: dict | None = None,
     ) -> dict:
         pid = fields.get("patient_id")
         p = self.patients.get(pid) if pid else None
@@ -321,7 +321,7 @@ class Store:
             "iron_missed_weeks": fields.get("iron_missed_weeks"),
             "vaccine_due": bool(fields.get("vaccine_due")) and not fields.get("vaccine_given"),
             "risk": r,
-            "last_prescription": prescription or p.get("last_prescription"),
+            "last_care_plan": care_plan or p.get("last_care_plan"),
             "last_visit": _today().isoformat(),
             "next_visit": (_today() + timedelta(days=r["next_visit_days"])).isoformat(),
         })
@@ -334,7 +334,7 @@ class Store:
             "bp_systolic": fields.get("bp_systolic"),
             "bp_diastolic": fields.get("bp_diastolic"),
             "transcript": transcript,
-            "prescription": prescription,
+            "care_plan": care_plan,
         })
         if r["level"] == "red":
             self._add_alert(p, r)

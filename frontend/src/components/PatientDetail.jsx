@@ -117,18 +117,16 @@ export default function PatientDetail({
         )}
       </div>
 
-      {patient.last_prescription && (
+      {patient.last_care_plan && (
         <div style={{ marginTop: 16, padding: "12px 14px", borderRadius: 12, background: "var(--surface-subtle)", border: "1px solid var(--border)" }}>
-          <div className="vital-label">{t("latestRx")} ({patient.last_prescription.date})</div>
+          <div className="vital-label">{t("latestRx")} ({patient.last_care_plan.date})</div>
           <div className="small" style={{ marginTop: 4, fontWeight: 600 }}>
-            {patient.last_prescription.referral}
+            {patient.last_care_plan.referral_urgency}
           </div>
-          {patient.last_prescription.medications?.length > 0 && (
+          {patient.last_care_plan.protocol_steps?.length > 0 && (
             <ul className="rx-list" style={{ marginTop: 4 }}>
-              {patient.last_prescription.medications.map((m, idx) => (
-                <li key={idx}>
-                  <strong>{m.name}</strong> — {m.dosage}, {m.frequency}
-                </li>
+              {patient.last_care_plan.protocol_steps.map((step, idx) => (
+                <li key={idx}>{step}</li>
               ))}
             </ul>
           )}

@@ -3,8 +3,8 @@ import { useT } from "../i18n/translations.js";
 import { IconCheck, IconCopy, IconRx, IconStop, IconVolume } from "./Icons.jsx";
 import RiskBadge from "./RiskBadge.jsx";
 
-export default function PrescriptionCard({
-  prescription,
+export default function CarePlanCard({
+  carePlan,
   voice,
   language = "en",
   customNote = "",
@@ -13,7 +13,7 @@ export default function PrescriptionCard({
   const t = useT(language);
   const [copied, setCopied] = useState(false);
 
-  if (!prescription) {
+  if (!carePlan) {
     return (
       <div className="empty-state">
         <div style={{ display: "inline-flex", marginBottom: 8 }} className="rx-symbol">
@@ -27,21 +27,18 @@ export default function PrescriptionCard({
     );
   }
 
-  const level = prescription.risk_level || "green";
+  const level = carePlan.risk_level || "green";
 
   const copySummary = () => {
-    const meds = (prescription.medications || [])
-      .map((m) => `- ${m.name}: ${m.dosage}, ${m.frequency} (${m.duration})`)
-      .join("\n");
-    const actions = (prescription.clinical_actions || []).map((a) => `- ${a}`).join("\n");
+    const steps = (carePlan.protocol_steps || []).map((a) => `- ${a}`).join("\n");
     const txt = [
-      `SAHAYAK Rx (${prescription.date})`,
-      `${prescription.patient_name} | ${t("nextVisit")}: ${prescription.follow_up_date}`,
-      (prescription.diagnosis_tags || []).join(", "),
-      meds,
-      actions,
+      `SAHAYAK ${t("autoRxTitle")} (${carePlan.date})`,
+      `${carePlan.patient_name} | ${t("nextVisit")}: ${carePlan.follow_up_date}`,
+      (carePlan.tags || []).join(", "),
+      carePlan.referral_urgency,
+      steps,
+      carePlan.supplements_guidance,
       customNote,
-      prescription.referral,
     ]
       .filter(Boolean)
       .join("\n");
@@ -62,7 +59,7 @@ export default function PrescriptionCard({
           <div>
             <h3 style={{ margin: 0, fontSize: "1.05rem" }}>{t("autoRxTitle")}</h3>
             <div className="small muted">
-              {prescription.patient_name} · {prescription.date} · {t("nextVisit")}: {prescription.follow_up_date}
+              {carePlan.patient_name} · {carePlan.date} · {t("nextVisit")}: {carePlan.follow_up_date}
             </div>
           </div>
         </div>
@@ -70,11 +67,14 @@ export default function PrescriptionCard({
       </div>
 
       <div className="tag-row" style={{ marginTop: 10 }}>
-        {(prescription.diagnosis_tags || []).map((tag) => (
+        {(carePlan.tags || []).map((tag) => (
           <span key={tag} className={`status-tag ${level === "red" ? "urgent" : level === "amber" ? "warn" : ""}`}>
             {tag}
           </span>
         ))}
+        {carePlan.requires_clinician_verification && (
+          <span className="status-tag warn">{t("clinicianVerify")}</span>
+        )}
       </div>
 
       <div
@@ -82,43 +82,38 @@ export default function PrescriptionCard({
         style={{ marginTop: 12, marginBottom: 10 }}
       >
         <span>
-          <strong>{t("rxPlan")}</strong> {prescription.referral}
+          <strong>{t("rxPlan")}</strong> {carePlan.referral_urgency}
         </span>
       </div>
 
-      <div>
-        <div className="vital-label">{t("rxMeds")} ({prescription.medications?.length || 0})</div>
-        {prescription.medications?.length > 0 &&
-          prescription.medications.map((m, i) => (
-            <div className="rx-med-card" key={`${m.name}-${i}`}>
-              <div className="rx-med-title">{m.name}</div>
-              <div className="rx-med-meta">
-                {[m.dosage, m.frequency, m.duration].filter(Boolean).join(" · ")}
-              </div>
-              {m.note && <div className="small muted" style={{ marginTop: 3 }}>{m.note}</div>}
-            </div>
-          ))}
-      </div>
-
-      {prescription.clinical_actions?.length > 0 && (
-        <div style={{ marginTop: 14 }}>
+      {carePlan.protocol_steps?.length > 0 && (
+        <div style={{ marginTop: 12 }}>
           <div className="vital-label">{t("rxActions")}</div>
           <ul className="rx-list">
-            {prescription.clinical_actions.map((act, i) => (
+            {carePlan.protocol_steps.map((act, i) => (
               <li key={i}>{act}</li>
             ))}
           </ul>
         </div>
       )}
 
-      {prescription.counseling?.length > 0 && (
+      {carePlan.counseling?.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <div className="vital-label">{t("rxCounseling")}</div>
           <ul className="rx-list">
-            {prescription.counseling.map((c, i) => (
+            {carePlan.counseling.map((c, i) => (
               <li key={i}>{c}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {carePlan.supplements_guidance && (
+        <div className="rx-med-card" style={{ marginTop: 12 }}>
+          <div className="vital-label">{t("rxMeds")}</div>
+          <div className="small" style={{ marginTop: 4, fontWeight: 600 }}>
+            {carePlan.supplements_guidance}
+          </div>
         </div>
       )}
 
@@ -144,9 +139,9 @@ export default function PrescriptionCard({
           onClick={() =>
             voice?.speaking
               ? voice.stop()
-              : voice?.speak(prescription.spoken_summary, {
+              : voice?.speak(carePlan.spoken_summary, {
                   lang: language,
-                  fallbackText: prescription.spoken_summary,
+                  fallbackText: carePlan.spoken_summary,
                 })
           }
         >
@@ -162,7 +157,7 @@ export default function PrescriptionCard({
         </button>
       </div>
 
-      <div className="rx-disclaimer">{prescription.disclaimer}</div>
+      <div className="rx-disclaimer">{carePlan.disclaimer}</div>
     </section>
   );
 }

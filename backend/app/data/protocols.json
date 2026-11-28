@@ -1,0 +1,302 @@
+{
+  "version": "1.0.0-draft",
+  "reviewed_by": "pending clinical review",
+  "review_status": "pending clinical review",
+  "sources": {
+    "mcp_card": "MoHFW Mother and Child Protection (MCP) Card (National Health Mission, India)",
+    "hbnc": "MoHFW Home Based Newborn Care (HBNC) Operational Guidelines / ASHA Job Aid",
+    "anc": "MoHFW Guidelines for Antenatal Care and Skilled Attendance at Birth",
+    "ncd": "MoHFW Operational Guidelines for Prevention, Screening and Control of Common NCDs"
+  },
+  "thresholds": {
+    "pregnancy_severe_bp_systolic": 160,
+    "pregnancy_severe_bp_diastolic": 110,
+    "pregnancy_elevated_bp_systolic": 140,
+    "pregnancy_elevated_bp_diastolic": 90,
+    "newborn_max_days": 28,
+    "newborn_fast_breathing_bpm": 60,
+    "newborn_temp_high_c": 37.5,
+    "newborn_temp_low_c": 35.5,
+    "preterm_max_weeks": 37,
+    "iron_missed_amber_weeks": 2
+  },
+  "next_visit_days": {
+    "red": 1,
+    "amber": 3,
+    "green": 14
+  },
+  "rules": [
+    {
+      "id": "R1",
+      "level": "red",
+      "category": "pregnant",
+      "description": "BP at or above 140/90 together with headache, visual disturbance, or swelling in pregnancy",
+      "source": "MoHFW MCP Card / NHM Antenatal Care Guidelines",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R2",
+      "level": "red",
+      "category": "pregnant",
+      "description": "Vaginal bleeding in pregnancy",
+      "source": "MoHFW MCP Card",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R3",
+      "level": "red",
+      "category": "pregnant",
+      "description": "Reduced or absent fetal movement in pregnancy",
+      "source": "MoHFW MCP Card",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R4",
+      "level": "red",
+      "category": "newborn",
+      "description": "Fever in a newborn (under 28 days) or temperature >= 37.5 C or < 35.5 C",
+      "source": "MoHFW HBNC Operational Guidelines / ASHA Job Aid",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R5",
+      "level": "red",
+      "category": "pregnant",
+      "description": "Severe BP (160/110 or higher) in pregnancy",
+      "source": "MoHFW NHM Antenatal Care Guidelines",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R6",
+      "level": "red",
+      "category": "pregnant",
+      "description": "Severe headache or blurred vision in pregnancy",
+      "source": "MoHFW MCP Card",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R7",
+      "level": "red",
+      "category": "pregnant",
+      "description": "Fits or convulsions in pregnancy",
+      "source": "MoHFW MCP Card",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R8",
+      "level": "red",
+      "category": "pregnant",
+      "description": "High fever in pregnancy",
+      "source": "MoHFW MCP Card",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R9",
+      "level": "red",
+      "category": "pregnant",
+      "description": "Severe anaemia with breathlessness in pregnancy",
+      "source": "MoHFW MCP Card",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R10",
+      "level": "red",
+      "category": "pregnant",
+      "description": "Water bag burst or preterm labour pains before 37 weeks",
+      "source": "MoHFW MCP Card",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R11",
+      "level": "red",
+      "category": "infant",
+      "description": "Newborn or infant not able to feed",
+      "source": "MoHFW HBNC Operational Guidelines / ASHA Job Aid",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R12",
+      "level": "red",
+      "category": "infant",
+      "description": "Fits or convulsions in newborn or infant",
+      "source": "MoHFW HBNC Operational Guidelines / ASHA Job Aid",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R13",
+      "level": "red",
+      "category": "infant",
+      "description": "Fast breathing (more than 60 breaths per minute) or severe chest indrawing in newborn or infant",
+      "source": "MoHFW HBNC Operational Guidelines / ASHA Job Aid",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "R14",
+      "level": "red",
+      "category": "infant",
+      "description": "Lethargy, limpness, or movement only on stimulation in newborn or infant",
+      "source": "MoHFW HBNC Operational Guidelines / ASHA Job Aid",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "A1",
+      "level": "amber",
+      "category": "pregnant",
+      "description": "Iron tablets missed for 2 weeks or more",
+      "source": "MoHFW NHM Antenatal Care Guidelines",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "A2",
+      "level": "amber",
+      "category": "all",
+      "description": "Vaccine due or overdue",
+      "source": "MoHFW MCP Card / Universal Immunization Programme",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "A3",
+      "level": "amber",
+      "category": "all",
+      "description": "Pregnancy BP 140-159 / 90-109 with no other danger sign (refer for recheck), or high BP outside pregnancy",
+      "source": "MoHFW NHM Antenatal Care / NCD Guidelines",
+      "status": "pending clinical review"
+    },
+    {
+      "id": "A4",
+      "level": "amber",
+      "category": "all",
+      "description": "Fever (outside newborn period and non-high-fever pregnancy), or bleeding outside pregnancy",
+      "source": "MoHFW NHM Clinical Guidelines",
+      "status": "pending clinical review"
+    }
+  ],
+  "care_plan_text": {
+    "disclaimer": {
+      "en": "Generated per NHM/ASHA reference protocol. Requires verification by an ANM or PHC Medical Officer before clinical action.",
+      "hi": "NHM/ASHA संदर्भ प्रोटोकॉल के अनुसार तैयार। किसी भी चिकित्सीय निर्णय से पहले ANM या PHC डॉक्टर की पुष्टि आवश्यक है।",
+      "kn": "NHM/ASHA ಮಾರ್ಗಸೂಚಿಯಂತೆ ರಚಿಸಲಾಗಿದೆ. ವೈದ್ಯಕೀಯ ಕ್ರಮಕ್ಕೂ ಮೊದಲು ANM ಅಥವಾ PHC ವೈದ್ಯರ ದೃಢೀಕರಣ ಅಗತ್ಯ.",
+      "ta": "NHM/ASHA நெறிமுறையின்படி உருவாக்கப்பட்டது. மருத்துவ நடவடிக்கைக்கு முன் ANM அல்லது PHC மருத்துவரின் உறுதிப்படுத்தல் தேவை.",
+      "te": "NHM/ASHA ప్రోటోకాల్ ప్రకారం రూపొందించబడింది. వైద్య చర్యకు ముందు ANM లేదా PHC వైద్యుల నిర్ధారణ అవసరం."
+    },
+    "supplements_line": {
+      "en": "Supplements as advised by ANM / PHC doctor",
+      "hi": "ANM / PHC डॉक्टर की सलाह अनुसार सप्लीमेंट लें",
+      "kn": "ANM / PHC ವೈದ್ಯರ ಸಲಹೆಯಂತೆ ಪೂರಕ ಮಾತ್ರೆಗಳನ್ನು ತೆಗೆದುಕೊಳ್ಳಿ",
+      "ta": "ANM / PHC மருத்துவர் ஆலோசனைப்படி சத்து மாத்திரைகள் எடுத்துக்கொள்ளவும்",
+      "te": "ANM / PHC వైద్యుల సలహా ప్రకారం సప్లిమెంట్లు తీసుకోండి"
+    },
+    "referral_red": {
+      "en": "URGENT: Refer to PHC / CHC today (Call 108/102 if transport needed)",
+      "hi": "अति आवश्यक: आज ही PHC/CHC भेजें (एम्बुलेंस के लिए 108/102 कॉल करें)",
+      "kn": "ತುರ್ತು: ಇಂದೇ PHC / CHC ಗೆ ಕಳುಹಿಸಿ (ವಾಹನಕ್ಕೆ 108/102 ಕರೆ ಮಾಡಿ)",
+      "ta": "அவசரம்: இன்றே PHC / CHC க்கு அனுப்பவும் (108/102 அழைக்கவும்)",
+      "te": "అత్యవసరం: ఈరోజే PHC / CHC కు పంపండి (108/102 కు కాల్ చేయండి)"
+    },
+    "referral_amber": {
+      "en": "PHC / ANM follow-up recommended within 3 days",
+      "hi": "3 दिनों के भीतर PHC / ANM जाँच की सलाह",
+      "kn": "3 ದಿನಗಳಲ್ಲಿ PHC / ANM ತಪಾಸಣೆ ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ",
+      "ta": "3 நாட்களுக்குள் PHC / ANM பரிசோதனை பரிந்துரைக்கப்படுகிறது",
+      "te": "3 రోజుల్లో PHC / ANM వద్ద పరీక్ష చేయించుకోవాలి"
+    },
+    "referral_green": {
+      "en": "Routine home follow-up",
+      "hi": "नियमित गृह भेंट जारी रखें",
+      "kn": "ನಿಯಮಿತ ಮನೆ ಭೇಟಿ ಮುಂದುವರಿಸಿ",
+      "ta": "வழக்கமான வீட்டுப் பார்வை",
+      "te": "సాధారణ ఇంటి సందర్శన కొనసాగించండి"
+    },
+    "step_preeclampsia": {
+      "en": "Urgent PHC/FRU referral today (108/102) for BP recheck and urine albumin check.",
+      "hi": "आज ही PHC/FRU भेजें (108/102) ताकि दोबारा BP और यूरिन एल्बुमिन की जाँच हो सके।",
+      "kn": "ಇಂದೇ PHC/FRU ಗೆ ಕಳುಹಿಸಿ (108/102) ಮರು BP ಮತ್ತು ಮೂತ್ರ ಪರೀಕ್ಷೆಗಾಗಿ.",
+      "ta": "இன்றே PHC/FRU க்கு அனுப்பவும் (108/102) BP மற்றும் சிறுநீர் பரிசோதனைக்காக.",
+      "te": "ఈరోజే PHC/FRU కు పంపండి (108/102) BP మరియు యూరిన్ పరీక్ష కోసం."
+    },
+    "step_bleeding": {
+      "en": "Immediate emergency transport to FRU/CHC; keep mother resting on her left side.",
+      "hi": "तुरंत अस्पताल भेजें; माँ को बाईं करवट लिटाकर आराम कराएँ।",
+      "kn": "ತಕ್ಷಣ ಆಸ್ಪತ್ರೆಗೆ ಕಳುಹಿಸಿ; ತಾಯಿಯನ್ನು ಎಡ ಮಗ್ಗುಲಲ್ಲಿ ಮಲಗಿಸಿ ವಿಶ್ರಾಂತಿ ನೀಡಿ.",
+      "ta": "உடனடி மருத்துவமனை பரிமாற்றம்; இடது பக்கமாக படுக்க வைக்கவும்.",
+      "te": "తక్షణమే ఆసుపత్రికి తరలించండి; ఎడమ వైపు పడుకోబెట్టండి."
+    },
+    "step_movement": {
+      "en": "Same-day PHC referral for fetal heart sound check.",
+      "hi": "आज ही PHC में बच्चे की धड़कन की जाँच कराएँ।",
+      "kn": "ಇಂದೇ PHC ಯಲ್ಲಿ ಮಗುವಿನ ಹೃದಯ ಬಡಿತ ಪರೀಕ್ಷೆ ಮಾಡಿಸಿ.",
+      "ta": "இன்றே PHC இல் குழந்தையின் இதயத் துடிப்பு பரிசோதனை செய்யவும்.",
+      "te": "ఈరోజే PHC లో బిడ్డ గుండె చప్పుడు పరీక్ష చేయించండి."
+    },
+    "step_pregnancy_danger": {
+      "en": "Immediate referral to PHC/FRU today for danger sign evaluation by Medical Officer.",
+      "hi": "खतरे के लक्षण की जाँच के लिए आज ही PHC/FRU भेजें।",
+      "kn": "ಅಪಾಯದ ಚಿಹ್ನೆಗಳ ಪರೀಕ್ಷೆಗಾಗಿ ಇಂದೇ PHC/FRU ಗೆ ಕಳುಹಿಸಿ.",
+      "ta": "ஆபத்து அறிகுறி பரிசோதனைக்காக இன்றே PHC/FRU க்கு அனுப்பவும்.",
+      "te": "ప్రమాద సంకేతాల పరీక్ష కోసం ఈరోజే PHC/FRU కు పంపండి."
+    },
+    "step_newborn_danger": {
+      "en": "IMMEDIATE SNCU/PHC referral; keep newborn warm and continue breastfeeding if able.",
+      "hi": "तुरंत SNCU/PHC भेजें; शिशु को गर्म रखें और संभव हो तो स्तनपान जारी रखें।",
+      "kn": "ತಕ್ಷಣ SNCU/PHC ಗೆ ಕಳುಹಿಸಿ; ಮಗುವನ್ನು ಬೆಚ್ಚಗಿಡಿ ಮತ್ತು ಎದೆಹಾಲು ಮುಂದುವರಿಸಿ.",
+      "ta": "உடனடியாக SNCU/PHC அனுப்பவும்; குழந்தையை வெதுவெதுப்பாக வைத்திருக்கவும்.",
+      "te": "తక్షణమే SNCU/PHC కు పంపండి; శిశువును వెచ్చగా ఉంచి తల్లిపాలు కొనసాగించండి."
+    },
+    "step_bp_recheck": {
+      "en": "Refer to PHC / ANM clinic for BP recheck and evaluation.",
+      "hi": "BP की दोबारा जाँच और सलाह के लिए PHC / ANM क्लिनिक भेजें।",
+      "kn": "BP ಮರುಪರೀಕ್ಷೆಗಾಗಿ PHC / ANM ಕ್ಲಿನಿಕ್‌ಗೆ ಕಳುಹಿಸಿ.",
+      "ta": "BP மறுபரிசோதனைக்காக PHC / ANM கிளினிக்கிற்கு அனுப்பவும்.",
+      "te": "BP మళ్ళీ పరీక్ష కోసం PHC / ANM క్లినిక్‌కు పంపండి."
+    },
+    "step_fever_followup": {
+      "en": "Follow up at PHC / Sub-centre if fever persists or worsens.",
+      "hi": "बुखार बने रहने या बढ़ने पर PHC / उप-केंद्र में जाँच कराएँ।",
+      "kn": "ಜ್ವರ ಮುಂದುವರಿದರೆ ಅಥವಾ ಹೆಚ್ಚಾದರೆ PHC / ಉಪಕೇಂದ್ರದಲ್ಲಿ ತೋರಿಸಿ.",
+      "ta": "காய்ச்சல் தொடர்ந்தால் PHC / துணை மையத்தில் பரிசோதிக்கவும்.",
+      "te": "జ్వరం కొనసాగితే PHC / ఉపకేంద్రంలో చూపించండి."
+    },
+    "step_iron_counsel": {
+      "en": "Counsel on regular attendance and adherence; verify supplement supply with ANM / PHC doctor.",
+      "hi": "नियमित सेवन की सलाह दें; ANM / PHC डॉक्टर से सप्लीमेंट की पुष्टि कराएँ।",
+      "kn": "ನಿಯಮಿತ ಸೇವನೆ ಬಗ್ಗೆ ಸಲಹೆ ನೀಡಿ; ANM / PHC ವೈದ್ಯರಿಂದ ದೃಢೀಕರಿಸಿ.",
+      "ta": "தொடர்ந்து எடுத்துக்கொள்ள ஆலோசனை வழங்கவும்; ANM / PHC மருத்துவரிடம் சரிபார்க்கவும்.",
+      "te": "క్రమం తప్పకుండా తీసుకోవాలని సలహా ఇవ్వండి; ANM / PHC వైద్యులతో నిర్ధారించండి."
+    },
+    "step_vaccine_due": {
+      "en": "Schedule immunization at upcoming VHND / Sub-centre; bring MCP card.",
+      "hi": "आगामी VHND टीकाकरण सत्र में टीका लगवाएँ; MCP कार्ड साथ लाएँ।",
+      "kn": "ಮುಂದಿನ VHND ಲಸಿಕಾ ದಿನದಂದು ಲಸಿಕೆ ಹಾಕಿಸಿ; MCP ಕಾರ್ಡ್ ತನ್ನಿ.",
+      "ta": "அடுத்த VHND முகாமில் தடுப்பூசி போடவும்; MCP அட்டை கொண்டு வரவும்.",
+      "te": "రాబోయే VHND లో టీకా వేయించండి; MCP కార్డు తీసుకురండి."
+    },
+    "step_routine": {
+      "en": "Routine wellness check completed; record visit details in RCH register.",
+      "hi": "नियमित स्वास्थ्य जाँच पूर्ण; RCH रजिस्टर में विवरण दर्ज करें।",
+      "kn": "ನಿಯಮಿತ ಆರೋಗ್ಯ ತಪಾಸಣೆ ಪೂರ್ಣ; RCH ನಲ್ಲಿ ವಿವರ ದಾಖಲಿಸಿ.",
+      "ta": "வழக்கமான நலப் பரிசோதனை முடிந்தது; RCH பதிவேட்டில் பதிவு செய்யவும்.",
+      "te": "సాధారణ ఆరోగ్య పరీక్ష పూర్తయింది; RCH లో వివరాలు నమోదు చేయండి."
+    },
+    "coun_pregnant": {
+      "en": "Eat iron-rich balanced meals, drink clean water, and attend monthly VHND.",
+      "hi": "आयरन युक्त संतुलित आहार व स्वच्छ पानी लें, और मासिक VHND में भाग लें।",
+      "kn": "ಪೌಷ್ಟಿಕ ಆಹಾರ, ಶುದ್ಧ ನೀರು ಸೇವಿಸಿ ಮತ್ತು ಮಾಸಿಕ VHND ಗೆ ಹಾಜರಾಗಿ.",
+      "ta": "சத்தான உணவு, சுத்தமான நீர் எடுத்துக் கொள்ளவும் மற்றும் மாதாந்திர VHND இல் பங்கேற்கவும்.",
+      "te": "పోషకాహారం, శుభ్రమైన నీరు తీసుకోండి మరియు నెలవారీ VHND కి వెళ్ళండి."
+    },
+    "coun_infant": {
+      "en": "Keep baby warm, practice exclusive breastfeeding, and watch for danger signs.",
+      "hi": "शिशु को गर्म रखें, केवल माँ का दूध पिलाएँ और खतरे के लक्षणों पर ध्यान दें।",
+      "kn": "ಮಗುವನ್ನು ಬೆಚ್ಚಗಿಡಿ, ಎದೆಹಾಲು ಮಾತ್ರ ನೀಡಿ ಮತ್ತು ಅಪಾಯದ ಚಿಹ್ನೆಗಳನ್ನು ಗಮನಿಸಿ.",
+      "ta": "குழந்தையை வெதுவெதுப்பாக வைத்திருக்கவும், தாய்ப்பால் மட்டும் கொடுக்கவும்.",
+      "te": "శిశువును వెచ్చగా ఉంచండి, తల్లిపాలు మాత్రమే ఇవ్వండి మరియు ప్రమాద సంకేతాలను గమనించండి."
+    },
+    "coun_elderly": {
+      "en": "Maintain low-salt balanced diet, clean water, and attend scheduled PHC NCD checkups.",
+      "hi": "कम नमक वाला संतुलित आहार लें और नियमित PHC जाँच कराएँ।",
+      "kn": "ಕಡಿಮೆ ಉಪ್ಪಿನ ಪೌಷ್ಟಿಕ ಆಹಾರ ಸೇವಿಸಿ ಮತ್ತು ನಿಯಮಿತ PHC ತಪಾಸಣೆಗೆ ಹೋಗಿ.",
+      "ta": "குறைந்த உப்பு கொண்ட சத்தான உணவு மற்றும் வழக்கமான PHC பரிசோதனை செய்யவும்.",
+      "te": "తక్కువ ఉప్పుతో కూడిన పోషకాహారం తీసుకోండి మరియు PHC పరీక్షలకు వెళ్ళండి."
+    }
+  }
+}

@@ -4,11 +4,11 @@ import {
   correctVisit,
   extractVisit,
   getDemo,
-  previewPrescription,
+  previewCarePlan,
 } from "../api/client.js";
+import CarePlanCard from "../components/CarePlanCard.jsx";
 import { IconCheck, IconMic, IconStop, IconStethoscope, IconVolume, IconX } from "../components/Icons.jsx";
 import { formatCategoryDetail } from "../components/PatientCard.jsx";
-import PrescriptionCard from "../components/PrescriptionCard.jsx";
 import RiskBadge from "../components/RiskBadge.jsx";
 import { useT } from "../i18n/translations.js";
 
@@ -36,8 +36,8 @@ export default function Visit({
   const t = useT(language);
   const [text, setText] = useState("");
   const [res, setRes] = useState(null);
-  const [liveRx, setLiveRx] = useState(null);
-  const [customRxNote, setCustomRxNote] = useState("");
+  const [livePlan, setLivePlan] = useState(null);
+  const [customNote, setCustomNote] = useState("");
   const [fix, setFix] = useState("");
   const [done, setDone] = useState(null);
   const [err, setErr] = useState("");
@@ -56,17 +56,17 @@ export default function Visit({
 
   useEffect(() => {
     if (res) {
-      setLiveRx(res.prescription || null);
+      setLivePlan(res.care_plan || null);
       return;
     }
     const trimmed = text.trim();
     if (trimmed.length < 4) {
-      setLiveRx(null);
+      setLivePlan(null);
       return;
     }
     const timer = setTimeout(() => {
-      previewPrescription({ transcript: trimmed, language })
-        .then((data) => setLiveRx(data.prescription))
+      previewCarePlan({ transcript: trimmed, language })
+        .then((data) => setLivePlan(data.care_plan))
         .catch(() => {});
     }, 350);
     return () => clearTimeout(timer);
@@ -88,7 +88,7 @@ export default function Visit({
   const show = (r) => {
     if (!r) return;
     setRes(r);
-    setLiveRx(r.prescription || null);
+    setLivePlan(r.care_plan || null);
     voice.speak(r.readback, { lang: language, fallbackText: r.summary });
   };
 
@@ -146,14 +146,14 @@ export default function Visit({
     if (!res) return;
     setErr("");
     setBusy(true);
-    const rxPayload = liveRx
-      ? { ...liveRx, custom_note: customRxNote || undefined }
-      : res.prescription;
+    const planPayload = livePlan
+      ? { ...livePlan, custom_note: customNote || undefined }
+      : res.care_plan;
     const extra = {
       transcript: text,
       village: activePatient?.village,
       phone: activePatient?.phone,
-      prescription: rxPayload,
+      care_plan: planPayload,
     };
     try {
       const r = await confirmVisit(res.fields, language, extra);
@@ -177,7 +177,7 @@ export default function Visit({
           },
           alert_text: res.alert_text,
           reason: res.reason,
-          prescription: rxPayload,
+          care_plan: planPayload,
         });
       } else {
         setErr(e.message);
@@ -189,8 +189,8 @@ export default function Visit({
 
   const reset = () => {
     setRes(null);
-    setLiveRx(null);
-    setCustomRxNote("");
+    setLivePlan(null);
+    setCustomNote("");
     setDone(null);
     setText("");
     setFix("");
@@ -256,11 +256,11 @@ export default function Visit({
           </div>
         </div>
 
-        <PrescriptionCard
-          prescription={done.prescription}
+        <CarePlanCard
+          carePlan={done.care_plan}
           voice={voice}
           language={language}
-          customNote={customRxNote}
+          customNote={customNote}
         />
       </div>
     );
@@ -474,12 +474,12 @@ export default function Visit({
         </div>
 
         <div className="detail-pane">
-          <PrescriptionCard
-            prescription={liveRx}
+          <CarePlanCard
+            carePlan={livePlan}
             voice={voice}
             language={language}
-            customNote={customRxNote}
-            onCustomNoteChange={setCustomRxNote}
+            customNote={customNote}
+            onCustomNoteChange={setCustomNote}
           />
         </div>
       </div>

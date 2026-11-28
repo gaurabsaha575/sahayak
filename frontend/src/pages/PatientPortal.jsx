@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { checkinPatient, getPatient, previewPrescription, translateText } from "../api/client.js";
+import { checkinPatient, getPatient, previewCarePlan, translateText } from "../api/client.js";
+import CarePlanCard from "../components/CarePlanCard.jsx";
 import {
   IconCheck,
   IconMic,
@@ -8,7 +9,6 @@ import {
   IconStop,
   IconVolume,
 } from "../components/Icons.jsx";
-import PrescriptionCard from "../components/PrescriptionCard.jsx";
 import RiskBadge from "../components/RiskBadge.jsx";
 import { useT } from "../i18n/translations.js";
 
@@ -24,7 +24,7 @@ export default function PatientPortal({
 }) {
   const t = useT(language);
   const [patient, setPatient] = useState(initialPatient);
-  const [rx, setRx] = useState(initialPatient?.last_prescription || null);
+  const [carePlan, setCarePlan] = useState(initialPatient?.last_care_plan || null);
   const [guidance, setGuidance] = useState("");
   const [selectedSym, setSelectedSym] = useState([]);
   const [ironStatus, setIronStatus] = useState(null); // true | false | null
@@ -37,15 +37,15 @@ export default function PatientPortal({
     getPatient(initialPatient.id)
       .then((p) => {
         setPatient(p);
-        if (p.last_prescription) setRx(p.last_prescription);
+        if (p.last_care_plan) setCarePlan(p.last_care_plan);
       })
       .catch(() => {});
   }, [initialPatient?.id]);
 
   useEffect(() => {
     if (!patient) return;
-    previewPrescription({ fields: patient, language })
-      .then((d) => setRx(d.prescription))
+    previewCarePlan({ fields: patient, language })
+      .then((d) => setCarePlan(d.care_plan))
       .catch(() => {});
   }, [patient?.id, patient?.risk?.level, language]);
 
@@ -60,7 +60,7 @@ export default function PatientPortal({
       : 80;
 
   const readStatusAloud = () => {
-    const statusText = guidance || rx?.spoken_summary || `${patient.name}. ${t("nextVisit")}: ${patient.next_visit}.`;
+    const statusText = guidance || carePlan?.spoken_summary || `${patient.name}. ${t("nextVisit")}: ${patient.next_visit}.`;
     voice.speak(statusText, { lang: language, fallbackText: statusText });
   };
 
@@ -70,7 +70,7 @@ export default function PatientPortal({
     try {
       const res = await checkinPatient(patient.id, { iron_taken: taken, language });
       setPatient(res.patient);
-      setRx(res.prescription);
+      setCarePlan(res.care_plan);
       setGuidance(res.guidance);
       voice.playChime("ok");
       showToast?.(taken ? t("portalTookToday") : t("portalMissedToday"));
@@ -95,7 +95,7 @@ export default function PatientPortal({
         language,
       });
       setPatient(res.patient);
-      setRx(res.prescription);
+      setCarePlan(res.care_plan);
       setGuidance(res.guidance);
       setSelectedSym([]);
       voice.playChime(res.patient.risk?.level === "red" ? "alert" : "ok");
@@ -300,9 +300,9 @@ export default function PatientPortal({
           </section>
         </div>
 
-        {/* Right Column: Patient's Care Plan & Rx */}
+        {/* Right Column: Patient's Care Plan */}
         <div className="detail-pane">
-          <PrescriptionCard prescription={rx} voice={voice} language={language} />
+          <CarePlanCard carePlan={carePlan} voice={voice} language={language} />
         </div>
       </div>
     </div>
