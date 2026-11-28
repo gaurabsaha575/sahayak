@@ -1,4 +1,8 @@
 """Bidirectional clinical phrase & sentence translator for ASHA worker <-> Patient communication."""
+import json
+import urllib.parse
+import urllib.request
+
 from app.services.i18n import SUPPORTED_LANGUAGES
 
 LANGUAGE_META = {
@@ -151,6 +155,41 @@ def _normalize(s: str) -> str:
     return " ".join((s or "").strip().lower().rstrip("?.!।,").split())
 
 
+def _fuzzy_phrase_match(norm: str) -> dict | None:
+    """Match a spoken utterance against PHRASE_BANK if word overlap is high (>= 65%)."""
+    words = set(norm.split())
+    if len(words) < 3:
+        return None
+    best_item = None
+    best_score = 0.0
+    for item in PHRASE_BANK:
+        for lang_code in SUPPORTED_LANGUAGES:
+            p_words = set(_normalize(item[lang_code]).split())
+            if not p_words:
+                continue
+            overlap = len(words & p_words) / max(len(words), len(p_words))
+            if overlap > best_score:
+                best_score = overlap
+                best_item = item
+    return best_item if best_score >= 0.65 else None
+
+
+def _online_translate(text: str, src: str, tgt: str) -> str | None:
+    """Best-effort free translation for arbitrary spoken sentences; returns None if offline."""
+    try:
+        q = urllib.parse.quote(text)
+        url = f"https://translate.googleapis.com/translate_a/single?client=gtx&sl={src}&tl={tgt}&dt=t&q={q}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Sahayak/1.0"})
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        if isinstance(data, list) and data and isinstance(data[0], list):
+            translated = "".join(part[0] for part in data[0] if part and part[0])
+            return translated.strip() or None
+    except Exception:
+        return None
+    return None
+
+
 def translate_text(text: str, source_lang: str, target_lang: str) -> dict:
     src = source_lang if source_lang in SUPPORTED_LANGUAGES else "en"
     tgt = target_lang if target_lang in SUPPORTED_LANGUAGES else "en"
@@ -174,7 +213,30 @@ def translate_text(text: str, source_lang: str, target_lang: str) -> dict:
                     "english_gloss": item["en"],
                 }
 
-    # 2. Clinical term-level composition for arbitrary spoken inputs
+    # 2. Fuzzy clinical phrase match (for slight variations when speaking)
+    fuzzy = _fuzzy_phrase_match(norm)
+    if fuzzy:
+        return {
+            "translated": fuzzy[tgt],
+            "source_lang": src,
+            "target_lang": tgt,
+            "mode": "clinical-phrase",
+            "english_gloss": fuzzy["en"],
+        }
+
+    # 3. Full-sentence translation when online (for arbitrary spoken mic input)
+    online = _online_translate(clean, src, tgt)
+    if online and _normalize(online) != norm:
+        en_gloss = clean if src == "en" else (_online_translate(clean, src, "en") or clean)
+        return {
+            "translated": online,
+            "source_lang": src,
+            "target_lang": tgt,
+            "mode": "live-translate",
+            "english_gloss": en_gloss,
+        }
+
+    # 4. Offline clinical term-level composition
     low = clean.lower()
     matched_terms = []
     matched_en = []
@@ -201,16 +263,9 @@ def translate_text(text: str, source_lang: str, target_lang: str) -> dict:
             "english_gloss": ", ".join(matched_en),
         }
 
-    # 3. Graceful fallback preserving original utterance clearly
-    note = {
-        "en": f"{clean}",
-        "hi": f"{clean}",
-        "kn": f"{clean}",
-        "ta": f"{clean}",
-        "te": f"{clean}",
-    }[tgt]
+    # 5. Graceful offline fallback preserving original utterance
     return {
-        "translated": note,
+        "translated": clean,
         "source_lang": src,
         "target_lang": tgt,
         "mode": "verbatim",
