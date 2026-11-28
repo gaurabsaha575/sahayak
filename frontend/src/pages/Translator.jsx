@@ -18,9 +18,15 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
   const [ashaInput, setAshaInput] = useState("");
   const [patientInput, setPatientInput] = useState("");
   const [activeSpeaker, setActiveSpeaker] = useState(null);
+  const [translating, setTranslating] = useState(false);
   const [phrases, setPhrases] = useState([]);
   const [history, setHistory] = useState([]);
   const [err, setErr] = useState("");
+
+  useEffect(() => {
+    setAshaLang(language);
+    setPatientLang((prev) => (prev === language ? (language === "kn" ? "hi" : "kn") : prev));
+  }, [language]);
 
   useEffect(() => {
     getTranslatorPhrases()
@@ -29,9 +35,10 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
   }, []);
 
   const runTranslate = async (speaker, text) => {
-    const clean = text.trim();
+    const clean = (text || "").trim();
     if (!clean) return;
     setErr("");
+    setTranslating(true);
     const source_lang = speaker === "asha" ? ashaLang : patientLang;
     const target_lang = speaker === "asha" ? patientLang : ashaLang;
 
@@ -49,9 +56,6 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
       };
       setHistory((prev) => [entry, ...prev]);
 
-      if (speaker === "asha") setAshaInput("");
-      else setPatientInput("");
-
       if (autoSpeak && res.translated) {
         voice.speak(res.translated, {
           lang: target_lang,
@@ -60,6 +64,8 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
       }
     } catch (e) {
       setErr(e.message);
+    } finally {
+      setTranslating(false);
     }
   };
 
@@ -70,18 +76,30 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
       setActiveSpeaker(null);
       return;
     }
+    setErr("");
+    if (speaker === "asha") setAshaInput("");
+    else setPatientInput("");
+
     setActiveSpeaker(speaker);
     voice.listen({
       lang,
       continuous: true,
+      onInterim: (committed, interim) => {
+        const live = [committed, interim].filter(Boolean).join(" ").trim();
+        if (speaker === "asha") setAshaInput(live);
+        else setPatientInput(live);
+      },
       onFinal: (committed) => {
         if (speaker === "asha") setAshaInput(committed);
         else setPatientInput(committed);
       },
-      onEnd: (committed) => {
+      onEnd: (finalText) => {
         setActiveSpeaker(null);
-        if (committed) {
-          runTranslate(speaker, committed);
+        const clean = (finalText || "").trim();
+        if (clean) {
+          if (speaker === "asha") setAshaInput(clean);
+          else setPatientInput(clean);
+          runTranslate(speaker, clean);
         }
       },
     });
@@ -104,16 +122,16 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
         </div>
       </div>
 
+      {/* Language & auto-speak bar */}
       <div className="translator-bar">
         <div className="lang-pair">
-          <div>
-            <div className="vital-label">{t("ashaLangLabel")}</div>
+          <div style={{ flex: 1, minWidth: 120 }}>
+            <label className="vital-label" htmlFor="asha-lang-select">{t("ashaLangLabel")}</label>
             <select
+              id="asha-lang-select"
               className="input-clinical"
-              style={{ marginTop: 4, width: "auto" }}
               value={ashaLang}
               onChange={(e) => setAshaLang(e.target.value)}
-              aria-label={t("ashaLangLabel")}
             >
               {Object.entries(LANG_NAMES).map(([code, label]) => (
                 <option key={code} value={code}>{label}</option>
@@ -124,20 +142,20 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
           <button
             type="button"
             className="btn btn-secondary btn-sm"
-            style={{ marginTop: 16 }}
+            style={{ alignSelf: "flex-end", minHeight: 44 }}
             onClick={swapLanguages}
+            aria-label={t("swap")}
           >
             <IconSwap size={15} /> {t("swap")}
           </button>
 
-          <div>
-            <div className="vital-label">{t("patientLangLabel")}</div>
+          <div style={{ flex: 1, minWidth: 120 }}>
+            <label className="vital-label" htmlFor="patient-lang-select">{t("patientLangLabel")}</label>
             <select
+              id="patient-lang-select"
               className="input-clinical"
-              style={{ marginTop: 4, width: "auto" }}
               value={patientLang}
               onChange={(e) => setPatientLang(e.target.value)}
-              aria-label={t("patientLangLabel")}
             >
               {Object.entries(LANG_NAMES).map(([code, label]) => (
                 <option key={code} value={code}>{label}</option>
@@ -146,11 +164,12 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
           </div>
         </div>
 
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "0.875rem", fontWeight: 600, cursor: "pointer" }}>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "0.875rem", fontWeight: 600, cursor: "pointer", margin: 0 }}>
           <input
             type="checkbox"
             checked={autoSpeak}
             onChange={(e) => setAutoSpeak(e.target.checked)}
+            style={{ width: 18, height: 18, accentColor: "var(--color-primary)" }}
           />
           {t("autoSpeak")}
         </label>
@@ -162,14 +181,17 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
         </div>
       )}
 
+      {/* Two speaker panels */}
       <div className="translator-grid">
+        {/* ASHA Speaker */}
         <section className="speaker-card">
-          <div className="section-heading">
-            <h2>{t("ashaSpeaker")} ({ashaLang.toUpperCase()} → {patientLang.toUpperCase()})</h2>
+          <div className="speaker-card-head">
+            <h2 style={{ margin: 0, fontSize: "1.02rem" }}>
+              {t("ashaSpeaker")} ({LANG_NAMES[ashaLang]} → {LANG_NAMES[patientLang]})
+            </h2>
             <button
               type="button"
-              className={`mic-btn${voice.listening && activeSpeaker === "asha" ? " recording" : ""}`}
-              style={{ padding: "7px 14px", fontSize: "0.82rem" }}
+              className={`btn btn-sm${voice.listening && activeSpeaker === "asha" ? " btn-danger" : ""}`}
               onClick={() => toggleSpeak("asha")}
             >
               {voice.listening && activeSpeaker === "asha" ? <IconStop size={14} /> : <IconMic size={15} />}
@@ -177,12 +199,24 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
             </button>
           </div>
 
+          {voice.listening && activeSpeaker === "asha" && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+              <div className="mic-meter-wrap" aria-label="Microphone volume meter">
+                <div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} />
+              </div>
+              <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>
+                {t("listening")}
+              </span>
+            </div>
+          )}
+
           <textarea
             className="textarea-clinical"
-            style={{ minHeight: 80 }}
+            style={{ minHeight: 84 }}
             value={ashaInput}
             onChange={(e) => setAshaInput(e.target.value)}
-            placeholder={LANG_NAMES[ashaLang]}
+            placeholder={`${LANG_NAMES[ashaLang]}...`}
+            aria-label={t("ashaSpeaker")}
           />
 
           <div className="quick-actions" style={{ marginTop: 10 }}>
@@ -190,10 +224,15 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
               type="button"
               className="btn"
               onClick={() => runTranslate("asha", ashaInput)}
-              disabled={!ashaInput.trim()}
+              disabled={!ashaInput.trim() || translating}
             >
-              {t("translateToPatient")}
+              {translating ? t("syncing") : t("translateToPatient")}
             </button>
+            {ashaInput.trim() && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAshaInput("")}>
+                {t("clear")}
+              </button>
+            )}
           </div>
 
           <div style={{ marginTop: 14 }}>
@@ -204,7 +243,11 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
                   key={p.id}
                   type="button"
                   className="filter-chip"
-                  onClick={() => runTranslate("asha", p[ashaLang] || p.en)}
+                  onClick={() => {
+                    const phrase = p[ashaLang] || p.en;
+                    setAshaInput(phrase);
+                    runTranslate("asha", phrase);
+                  }}
                 >
                   {p[ashaLang] || p.en}
                 </button>
@@ -213,13 +256,16 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
           </div>
         </section>
 
+        {/* Patient Speaker */}
         <section className="speaker-card patient">
-          <div className="section-heading">
-            <h2>{t("patientSpeaker")} ({patientLang.toUpperCase()} → {ashaLang.toUpperCase()})</h2>
+          <div className="speaker-card-head">
+            <h2 style={{ margin: 0, fontSize: "1.02rem" }}>
+              {t("patientSpeaker")} ({LANG_NAMES[patientLang]} → {LANG_NAMES[ashaLang]})
+            </h2>
             <button
               type="button"
-              className={`mic-btn${voice.listening && activeSpeaker === "patient" ? " recording" : ""}`}
-              style={{ padding: "7px 14px", fontSize: "0.82rem", background: "var(--indigo-accent)" }}
+              className={`btn btn-sm${voice.listening && activeSpeaker === "patient" ? " btn-danger" : ""}`}
+              style={voice.listening && activeSpeaker === "patient" ? undefined : { background: "var(--indigo-accent)" }}
               onClick={() => toggleSpeak("patient")}
             >
               {voice.listening && activeSpeaker === "patient" ? <IconStop size={14} /> : <IconMic size={15} />}
@@ -227,12 +273,24 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
             </button>
           </div>
 
+          {voice.listening && activeSpeaker === "patient" && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+              <div className="mic-meter-wrap" aria-label="Microphone volume meter">
+                <div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} />
+              </div>
+              <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>
+                {t("listening")}
+              </span>
+            </div>
+          )}
+
           <textarea
             className="textarea-clinical"
-            style={{ minHeight: 80 }}
+            style={{ minHeight: 84 }}
             value={patientInput}
             onChange={(e) => setPatientInput(e.target.value)}
-            placeholder={LANG_NAMES[patientLang]}
+            placeholder={`${LANG_NAMES[patientLang]}...`}
+            aria-label={t("patientSpeaker")}
           />
 
           <div className="quick-actions" style={{ marginTop: 10 }}>
@@ -241,10 +299,15 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
               className="btn"
               style={{ background: "var(--indigo-accent)" }}
               onClick={() => runTranslate("patient", patientInput)}
-              disabled={!patientInput.trim()}
+              disabled={!patientInput.trim() || translating}
             >
-              {t("translateToAsha")}
+              {translating ? t("syncing") : t("translateToAsha")}
             </button>
+            {patientInput.trim() && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPatientInput("")}>
+                {t("clear")}
+              </button>
+            )}
           </div>
 
           <div style={{ marginTop: 14 }}>
@@ -255,7 +318,11 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
                   key={p.id}
                   type="button"
                   className="filter-chip"
-                  onClick={() => runTranslate("patient", p[patientLang] || p.en)}
+                  onClick={() => {
+                    const phrase = p[patientLang] || p.en;
+                    setPatientInput(phrase);
+                    runTranslate("patient", phrase);
+                  }}
                 >
                   {p[patientLang] || p.en}
                 </button>
@@ -265,6 +332,7 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
         </section>
       </div>
 
+      {/* Translated Conversation */}
       <section style={{ marginTop: 22 }}>
         <div className="section-heading">
           <h2>{t("translatedConvo")} ({history.length})</h2>
@@ -280,10 +348,10 @@ export default function Translator({ language = "en", voice, onSendToVisit }) {
             {history.map((item) => (
               <article
                 key={item.id}
-                className={`convo-bubble ${item.speaker === "patient" ? "patient" : ""}`}
+                className={`convo-bubble ${item.speaker === "patient" ? "patient" : "asha"}`}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-                  <div>
+                  <div style={{ minWidth: 0, flex: 1 }}>
                     <div className="vital-label">
                       {item.speaker === "asha" ? t("ashaSpeaker") : t("patientSpeaker")} ({item.source_lang.toUpperCase()} → {item.target_lang.toUpperCase()})
                     </div>

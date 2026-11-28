@@ -190,13 +190,64 @@
 .detail-card.triage-green { border-left: 4px solid var(--color-green); }
 
 /* ── Translator layout ────────────────────────────────────────── */
+.translator-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-4);
+  margin-bottom: var(--sp-4);
+  box-shadow: var(--shadow-xs);
+}
+
+.lang-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  flex: 1;
+}
+
 .translator-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--sp-5);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sp-4);
 }
 @media (min-width: 760px) {
-  .translator-grid { grid-template-columns: 1fr 1fr; }
+  .translator-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.speaker-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 4px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-4);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.speaker-card.patient {
+  border-top-color: var(--indigo-accent);
+}
+
+.speaker-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  flex-wrap: wrap;
+}
+
+.convo-feed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
 }
 
 .translator-panel {
