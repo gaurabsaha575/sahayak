@@ -185,7 +185,7 @@ const DICT = {
     rxCounseling: "Patient Counseling",
     clinicianVerify: "Requires ANM / PHC doctor verification",
     rxExtraNote: "Additional ASHA Remark",
-    readRxAloud: "Read care plan aloud",
+    readRxAloud: "Read Prescription Aloud",
     copyRx: "Copy Care Plan",
     copiedRx: "Copied",
     printRx: "Print Care Plan",
