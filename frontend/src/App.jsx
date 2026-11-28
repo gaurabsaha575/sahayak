@@ -21,6 +21,7 @@ import SosModal from "./components/SosModal.jsx";
 import { useVoice } from "./hooks/useVoice.js";
 import { LANG_NAMES, useT } from "./i18n/translations.js";
 import Briefing from "./pages/Briefing.jsx";
+import DoctorPanel from "./pages/DoctorPanel.jsx";
 import Login from "./pages/Login.jsx";
 import PatientPortal from "./pages/PatientPortal.jsx";
 import Patients from "./pages/Patients.jsx";
@@ -58,6 +59,7 @@ export default function App() {
 
   const userRole = session?.user?.role || "";
   const isPatientRole = userRole === "patient";
+  const isDoctorRole = userRole === "doctor";
   const isSupervisor = userRole === "supervisor";
 
   const TABS = [
@@ -300,7 +302,7 @@ export default function App() {
           </div>
         </div>
 
-        {!isPatientRole && (
+        {!isPatientRole && !isDoctorRole && (
           <div className="desktop-nav-wrap">
             <nav className="desktop-nav" aria-label="Primary Navigation">
               {TABS.map(({ id, label, Icon }) => (
@@ -333,6 +335,13 @@ export default function App() {
             language={language}
             voice={voice}
             onOpenSos={handleOpenSos}
+            showToast={showToast}
+          />
+        ) : isDoctorRole ? (
+          <DoctorPanel
+            user={session.user}
+            language={language}
+            refreshTick={refreshTick}
             showToast={showToast}
           />
         ) : (
@@ -393,7 +402,7 @@ export default function App() {
         )}
       </main>
 
-      {!isPatientRole && (
+      {!isPatientRole && !isDoctorRole && (
         <nav className="bottom-nav" aria-label="Mobile Navigation">
           {TABS.map(({ id, label, Icon }) => (
             <button

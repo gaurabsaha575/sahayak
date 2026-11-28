@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.models.schemas import CreatePatientRequest, PatientCheckinRequest
 from app.services import care_plan, narration
-from app.services.security import get_current_user, require_staff, require_supervisor
+from app.services.security import get_current_user, require_clinical, require_staff, require_supervisor
 from app.services.store import store
 
 router = APIRouter(prefix="/patients", tags=["patients"])
@@ -14,7 +14,7 @@ def _assert_patient_access(pid: str, user: dict):
 
 
 @router.get("")
-def list_patients(user: dict = Depends(require_staff)):
+def list_patients(user: dict = Depends(require_clinical)):
     return store.list_patients()
 
 

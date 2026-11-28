@@ -169,3 +169,5 @@ def require_roles(*roles: str) -> Callable:
 
 require_staff = require_roles("asha", "supervisor")
 require_supervisor = require_roles("supervisor")
+require_doctor = require_roles("doctor", "supervisor")
+require_clinical = require_roles("asha", "supervisor", "doctor")

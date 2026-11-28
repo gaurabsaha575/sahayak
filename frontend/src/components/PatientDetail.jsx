@@ -38,7 +38,12 @@ export default function PatientDetail({
 
       <div className="detail-header">
         <div>
-          <h2 style={{ margin: 0, fontSize: "1.25rem" }}>{patient.name}</h2>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <h2 style={{ margin: 0, fontSize: "1.25rem" }}>{patient.name}</h2>
+            {patient.sahayak_id && (
+              <span className="sahayak-id-tag">{patient.sahayak_id}</span>
+            )}
+          </div>
           <div className="patient-meta" style={{ marginTop: 6 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               <IconMapPin size={14} /> {patient.village || "—"}

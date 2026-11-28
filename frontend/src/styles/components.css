@@ -181,3 +181,72 @@
 @media print {
   .no-print { display: none !important; }
 }
+
+/* ── Sahayak IDs & Doctor Panel ───────────────────────────────── */
+.sahayak-id-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--color-primary-dark);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.03em;
+  margin-top: 3px;
+}
+
+.sahayak-id-tag.light {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #fff;
+  font-size: 0.82rem;
+  padding: 5px 12px;
+}
+
+.role-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+@media (max-width: 520px) {
+  .role-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.role-icon.doctor {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.doctor-banner {
+  background: linear-gradient(145deg, #0b4f6c 0%, #0b6e5d 60%, #0e8571 100%);
+  color: #fff;
+  border-radius: var(--radius-xl);
+  padding: var(--sp-6);
+  margin-bottom: var(--sp-5);
+  box-shadow: var(--shadow-lg);
+}
+
+.doctor-lookup-form {
+  display: flex;
+  align-items: stretch;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.queue-card-btn {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: none;
+  border: none;
+  padding: var(--sp-4);
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+}

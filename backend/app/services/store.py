@@ -34,16 +34,16 @@ def _default_persist_path() -> Path | None:
 
 def _seed_patients() -> list[dict]:
     base = [
-        # id, name, age, category, pregnancy_month, child_age_days, village, phone, symptoms, bp, iron weeks, vaccine due
-        ("p1", "Lakshmi", 28, "pregnant", 7, None, "Hosahalli", "+91 98450 23101", ["high_bp", "swelling"], (150, 95), 3, False),
-        ("p2", "Sunita", 24, "pregnant", 8, None, "Hosahalli", "+91 98450 23102", ["reduced_movement"], (122, 78), None, False),
-        ("p3", "Meena", 22, "pregnant", 4, None, "Kanakapura Road", "+91 98450 23103", [], (110, 70), None, False),
-        ("p4", "Baby Arun", None, "infant", None, 70, "Kanakapura Road", "+91 98450 23104", [], (None, None), None, True),
-        ("p5", "Baby Diya", None, "infant", None, 20, "Hosahalli", "+91 98450 23105", [], (None, None), None, False),
-        ("p6", "Kamalamma", 68, "elderly", None, None, "Ward 12", "+91 98450 23106", ["high_bp"], (160, 100), None, False),
+        # id, sahayak_id, name, age, category, pregnancy_month, child_age_days, village, phone, symptoms, bp, iron weeks, vaccine due
+        ("p1", "SHK-P-0001", "Lakshmi", 28, "pregnant", 7, None, "Hosahalli", "+91 98450 23101", ["high_bp", "swelling"], (150, 95), 3, False),
+        ("p2", "SHK-P-0002", "Sunita", 24, "pregnant", 8, None, "Hosahalli", "+91 98450 23102", ["reduced_movement"], (122, 78), None, False),
+        ("p3", "SHK-P-0003", "Meena", 22, "pregnant", 4, None, "Kanakapura Road", "+91 98450 23103", [], (110, 70), None, False),
+        ("p4", "SHK-P-0004", "Baby Arun", None, "infant", None, 70, "Kanakapura Road", "+91 98450 23104", [], (None, None), None, True),
+        ("p5", "SHK-P-0005", "Baby Diya", None, "infant", None, 20, "Hosahalli", "+91 98450 23105", [], (None, None), None, False),
+        ("p6", "SHK-P-0006", "Kamalamma", 68, "elderly", None, None, "Ward 12", "+91 98450 23106", ["high_bp"], (160, 100), None, False),
     ]
     out = []
-    for pid, name, age, cat, pm, cd, village, phone, sym, bp, iron, vac in base:
+    for pid, shk_id, name, age, cat, pm, cd, village, phone, sym, bp, iron, vac in base:
         fields = extractor.empty_fields() | {
             "patient_id": pid, "patient_name": name, "category": cat, "age": age,
             "pregnancy_month": pm, "child_age_days": cd, "symptoms": sym,
@@ -52,6 +52,7 @@ def _seed_patients() -> list[dict]:
         r = risk.assess(fields)
         out.append({
             "id": pid,
+            "sahayak_id": shk_id,
             "name": name,
             "age": age,
             "category": cat,
@@ -71,6 +72,51 @@ def _seed_patients() -> list[dict]:
     return out
 
 
+DOCTOR_SPECIALTIES = [
+    "Obstetrics & Gynecology",
+    "Pediatrics & Neonatology",
+    "General & Emergency Medicine",
+    "Cardiology & Hypertension",
+    "Community Medicine",
+]
+
+
+def _seed_doctors() -> dict[str, dict]:
+    from app.services.security import hash_pin
+    default_pin = os.getenv("SAHAYAK_DOCTOR_PIN", "5678")
+    pin_hash = hash_pin(default_pin)
+    docs = [
+        {
+            "sahayak_id": "SHK-D-1001",
+            "name": "Dr. Meera Iyer",
+            "specialty": "Obstetrics & Gynecology",
+            "hospital": "Hosahalli Block PHC",
+            "phone": "+91 98450 20001",
+            "pin_hash": pin_hash,
+            "created_at": _now_iso(),
+        },
+        {
+            "sahayak_id": "SHK-D-1002",
+            "name": "Dr. Arjun Verma",
+            "specialty": "Pediatrics & Neonatology",
+            "hospital": "Hosahalli Block PHC",
+            "phone": "+91 98450 20002",
+            "pin_hash": pin_hash,
+            "created_at": _now_iso(),
+        },
+        {
+            "sahayak_id": "SHK-D-1003",
+            "name": "Dr. Ramesh Rao",
+            "specialty": "General & Emergency Medicine",
+            "hospital": "District Referral Hospital",
+            "phone": "+91 98450 20003",
+            "pin_hash": pin_hash,
+            "created_at": _now_iso(),
+        },
+    ]
+    return {d["sahayak_id"]: d for d in docs}
+
+
 class Store:
     def __init__(self, persist_path: Path | None = None):
         self.persist_path = persist_path
@@ -78,6 +124,8 @@ class Store:
         self.patients: dict[str, dict] = {}
         self.visits: list[dict] = []
         self.alerts: list[dict] = []
+        self.doctors: dict[str, dict] = {}
+        self.doctor_queue: list[dict] = []
         self.audit_log: list[dict] = []
         self.processed_ops: dict[str, dict] = {}
         self.last_synced_at: str = _now_iso()
@@ -89,6 +137,26 @@ class Store:
     def _next_id(self, prefix: str) -> str:
         return f"{prefix}{next(self._ids)}"
 
+    def _next_patient_sahayak_id(self) -> str:
+        max_num = 6
+        for p in self.patients.values():
+            sid = p.get("sahayak_id", "")
+            if sid.startswith("SHK-P-") and sid[6:].isdigit():
+                max_num = max(max_num, int(sid[6:]))
+        return f"SHK-P-{max_num + 1:04d}"
+
+    def _next_doctor_sahayak_id(self) -> str:
+        max_num = 1003
+        for sid in self.doctors:
+            if sid.startswith("SHK-D-") and sid[6:].isdigit():
+                max_num = max(max_num, int(sid[6:]))
+        return f"SHK-D-{max_num + 1}"
+
+    def _ensure_patient_sahayak_ids(self):
+        for p in self.patients.values():
+            if not p.get("sahayak_id"):
+                p["sahayak_id"] = self._next_patient_sahayak_id()
+
     def _sync_id_counter(self):
         max_num = 99
         for pid in self.patients:
@@ -98,6 +166,10 @@ class Store:
             aid = a.get("id", "")
             if aid.startswith("a") and aid[1:].isdigit():
                 max_num = max(max_num, int(aid[1:]))
+        for dq in self.doctor_queue:
+            did = dq.get("id", "")
+            if did.startswith("dq") and did[2:].isdigit():
+                max_num = max(max_num, int(did[2:]))
         self._ids = count(max_num + 1)
 
     def _save(self):
@@ -110,6 +182,8 @@ class Store:
             "patients": self.patients,
             "visits": self.visits,
             "alerts": self.alerts,
+            "doctors": self.doctors,
+            "doctor_queue": self.doctor_queue,
             "audit_log": self.audit_log[-500:],
             "processed_ops": self.processed_ops,
             "last_synced_at": self.last_synced_at,
@@ -123,9 +197,12 @@ class Store:
             self.patients = raw.get("patients", {})
             self.visits = raw.get("visits", [])
             self.alerts = raw.get("alerts", [])
+            self.doctors = raw.get("doctors") or _seed_doctors()
+            self.doctor_queue = raw.get("doctor_queue", [])
             self.audit_log = raw.get("audit_log", [])
             self.processed_ops = raw.get("processed_ops", {})
             self.last_synced_at = raw.get("last_synced_at") or _now_iso()
+            self._ensure_patient_sahayak_ids()
             self._sync_id_counter()
         except Exception:
             self.reset()
@@ -135,6 +212,8 @@ class Store:
         self.patients = {p["id"]: p for p in _seed_patients()}
         self.visits = []
         self.alerts = []
+        self.doctors = _seed_doctors()
+        self.doctor_queue = []
         self.audit_log = []
         self.processed_ops = {}
         # Demo history so the monthly summary has numbers. Clearly synthetic.
@@ -162,12 +241,17 @@ class Store:
             })
             if p["risk"]["level"] == "red":
                 self._add_alert(p, p["risk"])
+                self._allot_doctor(p, p["risk"], priority="emergency", source="triage")
+            elif p["risk"]["level"] == "amber":
+                self._allot_doctor(p, p["risk"], priority="routine", source="visit")
         self._save()
 
     def _enrich_patient(self, p: dict) -> dict:
         history = [v for v in self.visits if v["patient_id"] == p["id"]]
         history_sorted = sorted(history, key=lambda v: v["date"], reverse=True)[:8]
-        return {**p, "visit_history": history_sorted}
+        consults = [dq for dq in self.doctor_queue if dq.get("patient_id") == p["id"]]
+        consults_sorted = sorted(consults, key=lambda dq: dq.get("created_at", ""), reverse=True)[:10]
+        return {**p, "visit_history": history_sorted, "doctor_consultations": consults_sorted}
 
     # -- patients
     def list_patients(self) -> list[dict]:
@@ -210,6 +294,7 @@ class Store:
         r = risk.assess(fields)
         patient = {
             "id": pid,
+            "sahayak_id": self._next_patient_sahayak_id(),
             "name": fields["patient_name"],
             "age": fields["age"],
             "category": fields["category"],
@@ -312,6 +397,7 @@ class Store:
             pid = self._next_id("p")
             p = {
                 "id": pid,
+                "sahayak_id": self._next_patient_sahayak_id(),
                 "name": fields.get("patient_name") or "Unknown",
                 "village": village or "—",
                 "phone": phone or "",
@@ -352,6 +438,9 @@ class Store:
         })
         if r["level"] == "red":
             self._add_alert(p, r)
+            self._allot_doctor(p, r, priority="emergency", source="visit", transcript=transcript, care_plan=care_plan)
+        else:
+            self._allot_doctor(p, r, priority="routine", source="visit", transcript=transcript, care_plan=care_plan)
         self._save()
         return self._enrich_patient(p)
 
@@ -397,6 +486,14 @@ class Store:
             "action_at": None,
         }
         self.alerts.append(alert)
+        if p:
+            self._allot_doctor(
+                p,
+                {"level": "red", "reason_codes": alert["reason_codes"]},
+                priority="emergency",
+                source="sos",
+                transcript=reason,
+            )
         self._save()
         return alert
 
@@ -439,6 +536,166 @@ class Store:
             return
         self.processed_ops[op_id] = {**result, "status": "duplicate"}
         self._save()
+
+    # -- doctors & specialty allotment
+    def _match_specialty(self, p: dict, reason_codes: list[str] | None = None) -> str:
+        cat = (p.get("category") or "").lower()
+        codes = set(reason_codes or [])
+        ob_codes = {
+            "bleeding", "severe_headache", "blurred_vision", "convulsions",
+            "water_bag_burst", "preterm_labour", "reduced_movement", "severe_anaemia", "swelling",
+        }
+        ped_codes = {
+            "newborn_fever", "not_feeding", "fast_breathing", "chest_indrawing",
+            "lethargy", "infant_convulsions", "vaccine_due",
+        }
+        if cat == "pregnant" or (codes & ob_codes):
+            return "Obstetrics & Gynecology"
+        if cat == "infant" or (codes & ped_codes):
+            return "Pediatrics & Neonatology"
+        if "high_bp" in codes and cat == "elderly":
+            return "General & Emergency Medicine"
+        return "General & Emergency Medicine"
+
+    def _pick_doctor_for_specialty(self, specialty: str) -> dict | None:
+        docs = list(self.doctors.values())
+        if not docs:
+            return None
+        for d in docs:
+            if d.get("specialty", "").lower() == specialty.lower():
+                return d
+        for d in docs:
+            if "general" in d.get("specialty", "").lower() or "emergency" in d.get("specialty", "").lower():
+                return d
+        return docs[0]
+
+    def _allot_doctor(
+        self,
+        p: dict,
+        risk_obj: dict,
+        priority: str = "routine",
+        source: str = "visit",
+        transcript: str | None = None,
+        care_plan: dict | None = None,
+    ) -> dict | None:
+        reasons = risk_obj.get("reason_codes", [])
+        specialty = self._match_specialty(p, reasons)
+        doc = self._pick_doctor_for_specialty(specialty)
+        if not doc:
+            return None
+        # Avoid duplicate active waiting entry for the exact same patient + priority on seed/re-save
+        for existing in self.doctor_queue:
+            if existing.get("patient_id") == p["id"] and existing.get("status") == "waiting":
+                existing["priority"] = "emergency" if (priority == "emergency" or existing["priority"] == "emergency") else "routine"
+                existing["doctor_id"] = doc["sahayak_id"]
+                existing["doctor_name"] = doc["name"]
+                existing["specialty"] = doc["specialty"]
+                existing["reason_codes"] = reasons
+                existing["bp_systolic"] = p.get("bp_systolic")
+                existing["bp_diastolic"] = p.get("bp_diastolic")
+                existing["updated_at"] = _now_iso()
+                return existing
+
+        entry = {
+            "id": self._next_id("dq"),
+            "patient_id": p["id"],
+            "sahayak_id": p.get("sahayak_id") or p["id"],
+            "patient_name": p["name"],
+            "village": p.get("village", ""),
+            "category": p.get("category", "unknown"),
+            "age": p.get("age"),
+            "phone": p.get("phone", ""),
+            "doctor_id": doc["sahayak_id"],
+            "doctor_name": doc["name"],
+            "specialty": doc["specialty"],
+            "priority": "emergency" if priority == "emergency" else "routine",
+            "source": source,
+            "reason_codes": reasons,
+            "bp_systolic": p.get("bp_systolic"),
+            "bp_diastolic": p.get("bp_diastolic"),
+            "clinical_summary": transcript or "",
+            "care_plan": care_plan,
+            "status": "waiting",
+            "doctor_note": "",
+            "created_at": _now_iso(),
+            "updated_at": _now_iso(),
+        }
+        self.doctor_queue.append(entry)
+        return entry
+
+    def register_doctor(self, name: str, specialty: str, hospital: str, phone: str, pin_hash: str) -> dict:
+        sid = self._next_doctor_sahayak_id()
+        doc = {
+            "sahayak_id": sid,
+            "name": name.strip(),
+            "specialty": specialty.strip(),
+            "hospital": hospital.strip() or "Hosahalli Block PHC",
+            "phone": phone.strip(),
+            "pin_hash": pin_hash,
+            "created_at": _now_iso(),
+        }
+        self.doctors[sid] = doc
+        self._save()
+        return {k: v for k, v in doc.items() if k != "pin_hash"}
+
+    def find_doctor(self, identifier: str) -> dict | None:
+        ident = (identifier or "").strip().lower()
+        if not ident:
+            return None
+        for d in self.doctors.values():
+            if d["sahayak_id"].lower() == ident or d["name"].lower() == ident:
+                return d
+        return None
+
+    def list_doctors(self) -> list[dict]:
+        return [{k: v for k, v in d.items() if k != "pin_hash"} for d in self.doctors.values()]
+
+    def find_patient_by_query(self, query: str) -> dict | None:
+        q = (query or "").strip().lower()
+        if not q:
+            return None
+        digits = "".join(ch for ch in q if ch.isdigit())
+        # Exact Sahayak ID or internal ID first
+        for p in self.patients.values():
+            if (p.get("sahayak_id") or "").lower() == q or p["id"].lower() == q:
+                return self._enrich_patient(p)
+        # Exact phone or name match
+        for p in self.patients.values():
+            phone = "".join(ch for ch in (p.get("phone") or "") if ch.isdigit())
+            if p["name"].lower() == q or (len(digits) >= 4 and phone and phone.endswith(digits)):
+                return self._enrich_patient(p)
+        # Partial name or Sahayak ID match
+        for p in self.patients.values():
+            if q in p["name"].lower() or q in (p.get("sahayak_id") or "").lower():
+                return self._enrich_patient(p)
+        return None
+
+    def list_doctor_queue(self, doctor_id: str | None = None, show_all: bool = False) -> list[dict]:
+        items = list(self.doctor_queue)
+        if doctor_id and not show_all:
+            items = [q for q in items if q.get("doctor_id", "").lower() == doctor_id.lower()]
+        status_order = {"waiting": 0, "in_consultation": 1, "completed": 2}
+        prio_order = {"emergency": 0, "routine": 1}
+        return sorted(
+            items,
+            key=lambda q: (
+                status_order.get(q.get("status", "waiting"), 9),
+                prio_order.get(q.get("priority", "routine"), 9),
+                q.get("created_at", ""),
+            ),
+        )
+
+    def update_doctor_queue(self, assignment_id: str, status: str, doctor_note: str | None = None) -> dict | None:
+        for q in self.doctor_queue:
+            if q["id"] == assignment_id:
+                if status in ("waiting", "in_consultation", "completed"):
+                    q["status"] = status
+                if doctor_note is not None:
+                    q["doctor_note"] = doctor_note.strip()
+                q["updated_at"] = _now_iso()
+                self._save()
+                return q
+        return None
 
 
 store = Store(persist_path=_default_persist_path())

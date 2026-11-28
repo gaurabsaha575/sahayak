@@ -125,6 +125,7 @@ export default function PatientPortal({
           <div>
             <div className="briefing-kicker">
               {t("portalWelcome")}, {patient.name} · {patient.village}
+              {patient.sahayak_id ? ` · ID: ${patient.sahayak_id}` : ""}
             </div>
             <h1 style={{ margin: "4px 0 0", fontSize: "1.45rem", color: "#fff" }}>
               {t("portalMyStatus")}

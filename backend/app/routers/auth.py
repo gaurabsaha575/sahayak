@@ -6,7 +6,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.config import settings
-from app.models.schemas import LoginRequest, OtpRequest
+from app.models.schemas import DoctorRegisterRequest, LoginRequest, OtpRequest
 from app.services.security import (
     _MAX_FAILED_GLOBAL,
     check_rate_limit,
@@ -58,6 +58,7 @@ def _find_patient(identifier: str) -> dict | None:
         phone = "".join(ch for ch in (p.get("phone") or "") if ch.isdigit())
         if (
             p["id"].lower() == ident
+            or (p.get("sahayak_id") or "").lower() == ident
             or p["name"].lower() == ident
             or (len(digits) >= 10 and phone and phone.endswith(digits[-10:]))
         ):
@@ -172,7 +173,75 @@ def login(req: LoginRequest, request: Request):
             "token": token,
         }
 
+    if role == "doctor":
+        doc = store.find_doctor(req.identifier)
+        pin = req.pin.strip()
+        if not doc or not pin or not verify_pin(pin, doc["pin_hash"]):
+            record_failed_attempt(rate_key)
+            record_failed_attempt(global_key, limit=_MAX_FAILED_GLOBAL)
+            store.record_audit(req.identifier or "doctor", "doctor", "LOGIN_FAILED", "doctor", "Invalid Doctor ID or PIN")
+            raise HTTPException(status_code=401, detail="Invalid Doctor Sahayak ID or PIN")
+
+        clear_failed_attempts(rate_key)
+        clear_failed_attempts(global_key)
+        doc_public = {k: v for k, v in doc.items() if k != "pin_hash"}
+        doc_public["id"] = doc["sahayak_id"]
+        doc_public["role"] = "doctor"
+        token = create_access_token({
+            "sub": doc["sahayak_id"],
+            "role": "doctor",
+            "name": doc["name"],
+            "specialty": doc["specialty"],
+        })
+        store.record_audit(doc["sahayak_id"], "doctor", "LOGIN", doc["sahayak_id"], f"Specialty={doc['specialty']}")
+        return {
+            "authenticated": True,
+            "user": doc_public,
+            "language": req.language,
+            "token": token,
+        }
+
     raise HTTPException(status_code=400, detail="Invalid login role")
+
+
+@router.post("/doctor/register")
+def register_doctor(req: DoctorRegisterRequest, request: Request):
+    ip = client_ip(request)
+    rate_key = f"docreg:{ip}"
+    check_rate_limit(rate_key)
+
+    name = req.name.strip()
+    specialty = req.specialty.strip()
+    pin = req.pin.strip()
+    if len(name) < 2:
+        raise HTTPException(status_code=400, detail="Doctor full name is required")
+    if not specialty:
+        raise HTTPException(status_code=400, detail="Medical specialty is required")
+    if len(pin) < 4 or len(pin) > 12:
+        raise HTTPException(status_code=400, detail="PIN must be 4 to 12 characters")
+
+    doc = store.register_doctor(
+        name=name,
+        specialty=specialty,
+        hospital=req.hospital,
+        phone=req.phone,
+        pin_hash=hash_pin(pin),
+    )
+    doc_public = {**doc, "id": doc["sahayak_id"], "role": "doctor"}
+    token = create_access_token({
+        "sub": doc["sahayak_id"],
+        "role": "doctor",
+        "name": doc["name"],
+        "specialty": doc["specialty"],
+    })
+    store.record_audit(doc["sahayak_id"], "doctor", "REGISTER_DOCTOR", doc["sahayak_id"], f"Specialty={specialty}")
+    return {
+        "authenticated": True,
+        "user": doc_public,
+        "sahayak_id": doc["sahayak_id"],
+        "language": "en",
+        "token": token,
+    }
 
 
 @router.get("/me")

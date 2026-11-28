@@ -67,6 +67,9 @@ export default function PatientCard({
               <span>·</span>
               <span>{formatCategoryDetail(patient, t)}</span>
             </div>
+            {patient.sahayak_id && (
+              <div className="sahayak-id-tag">{patient.sahayak_id}</div>
+            )}
           </div>
         </button>
         <RiskBadge level={level} language={language} />

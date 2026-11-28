@@ -58,11 +58,24 @@ class PatientCheckinRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    role: str = "asha"  # "asha" | "supervisor" | "patient"
+    role: str = "asha"  # "asha" | "supervisor" | "patient" | "doctor"
     identifier: str = ""
     pin: str = ""
     otp: str = ""
     language: str = "en"
+
+
+class DoctorRegisterRequest(BaseModel):
+    name: str
+    specialty: str
+    hospital: str = "Hosahalli Block PHC"
+    phone: str = ""
+    pin: str
+
+
+class DoctorQueueUpdateRequest(BaseModel):
+    status: str = "in_consultation"  # "waiting" | "in_consultation" | "completed"
+    doctor_note: str | None = None
 
 
 class OtpRequest(BaseModel):

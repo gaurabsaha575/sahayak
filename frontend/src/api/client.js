@@ -102,6 +102,23 @@ export const getTranslatorPhrases = () => req("/translator/phrases");
 export const translateText = (text, source_lang, target_lang) =>
   req("/translator/translate", { method: "POST", body: { text, source_lang, target_lang } });
 
+// Doctor & Sahayak ID endpoints
+export const registerDoctor = (payload) =>
+  req("/auth/doctor/register", { method: "POST", body: payload });
+export const getDoctorSpecialties = () => req("/doctors/specialties");
+export const getDoctorQueue = (params = {}) => {
+  const qs = new URLSearchParams();
+  if (params.mine !== undefined) qs.set("mine", String(params.mine));
+  if (params.priority) qs.set("priority", params.priority);
+  if (params.status) qs.set("status", params.status);
+  const query = qs.toString();
+  return req(`/doctors/queue${query ? `?${query}` : ""}`);
+};
+export const lookupPatientBySahayakId = (q) =>
+  req(`/doctors/lookup?q=${encodeURIComponent(q)}`);
+export const updateDoctorQueueItem = (assignmentId, payload) =>
+  req(`/doctors/queue/${assignmentId}/update`, { method: "POST", body: payload });
+
 export async function downloadRchCsv() {
   const token = getAuthToken();
   const res = await fetch("/api/supervisor/export", {
