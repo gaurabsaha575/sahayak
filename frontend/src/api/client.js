@@ -68,7 +68,11 @@ async function req(path, opts = {}) {
 }
 
 export const login = (payload) => req("/auth/login", { method: "POST", body: payload });
-export const requestOtp = (identifier) => req("/auth/otp/request", { method: "POST", body: { identifier } });
+export const requestOtp = (identifier, role = "patient") =>
+  req("/auth/otp/request", { method: "POST", body: { identifier, role } });
+export const getAuthConfig = () => req("/auth/config", { method: "GET" });
+export const registerAccount = (payload) => req("/auth/register", { method: "POST", body: payload });
+export const googleAuth = (payload) => req("/auth/google", { method: "POST", body: payload });
 export const getMe = () => req("/auth/me");
 export const getHealth = () => req("/health");
 export const getBriefing = (language) => req(`/briefing?language=${language}`);

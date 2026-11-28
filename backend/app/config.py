@@ -8,6 +8,10 @@ class Settings:
     ai_api_key: str = os.getenv("AI_API_KEY", "")
     ai_provider: str = os.getenv("AI_PROVIDER", "anthropic")
     demo_mode: bool = os.getenv("SAHAYAK_DEMO_MODE", "true").lower() in ("1", "true", "yes")
+    google_client_id: str = os.getenv("SAHAYAK_GOOGLE_CLIENT_ID", "").strip()
+    admin_invite_code: str = (
+        os.getenv("SAHAYAK_ADMIN_INVITE_CODE") or os.getenv("SAHAYAK_ADMIN_PIN", "9999")
+    ).strip()
     cors_origins: list[str] = [
         o.strip()
         for o in os.getenv(

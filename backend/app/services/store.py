@@ -117,6 +117,45 @@ def _seed_doctors() -> dict[str, dict]:
     return {d["sahayak_id"]: d for d in docs}
 
 
+def _seed_staff_users() -> dict[str, dict]:
+    from app.services.security import hash_pin
+    asha_pin = os.getenv("SAHAYAK_ASHA_PIN", "1234")
+    admin_pin = os.getenv("SAHAYAK_ADMIN_PIN", "9999")
+    staff = [
+        {
+            "sahayak_id": "SHK-A-1001",
+            "id": "asha_anitha",
+            "name": "Anitha Rao",
+            "role": "asha",
+            "title": "ASHA Health Worker",
+            "phc": "Hosahalli PHC · Sector 3",
+            "phone": "+91 98450 10001",
+            "email": "",
+            "google_sub": "",
+            "pin_hash": hash_pin(asha_pin),
+            "created_at": _now_iso(),
+        },
+        {
+            "sahayak_id": "SHK-S-1001",
+            "id": "sup_kavitha",
+            "name": "Dr. Kavitha Nair",
+            "role": "supervisor",
+            "title": "PHC Medical Officer / Supervisor",
+            "phc": "Hosahalli Block PHC",
+            "phone": "+91 98450 10002",
+            "email": "",
+            "google_sub": "",
+            "pin_hash": hash_pin(admin_pin),
+            "created_at": _now_iso(),
+        },
+    ]
+    return {u["sahayak_id"]: u for u in staff}
+
+
+def _norm_digits(phone: str) -> str:
+    return "".join(ch for ch in (phone or "") if ch.isdigit())
+
+
 class Store:
     def __init__(self, persist_path: Path | None = None):
         self.persist_path = persist_path
@@ -125,6 +164,7 @@ class Store:
         self.visits: list[dict] = []
         self.alerts: list[dict] = []
         self.doctors: dict[str, dict] = {}
+        self.staff_users: dict[str, dict] = {}
         self.doctor_queue: list[dict] = []
         self.audit_log: list[dict] = []
         self.processed_ops: dict[str, dict] = {}
@@ -151,6 +191,14 @@ class Store:
             if sid.startswith("SHK-D-") and sid[6:].isdigit():
                 max_num = max(max_num, int(sid[6:]))
         return f"SHK-D-{max_num + 1}"
+
+    def _next_staff_sahayak_id(self, role: str) -> str:
+        prefix = "SHK-S-" if role == "supervisor" else "SHK-A-"
+        max_num = 1001
+        for sid in self.staff_users:
+            if sid.startswith(prefix) and sid[len(prefix):].isdigit():
+                max_num = max(max_num, int(sid[len(prefix):]))
+        return f"{prefix}{max_num + 1}"
 
     def _ensure_patient_sahayak_ids(self):
         for p in self.patients.values():
@@ -183,6 +231,7 @@ class Store:
             "visits": self.visits,
             "alerts": self.alerts,
             "doctors": self.doctors,
+            "staff_users": self.staff_users,
             "doctor_queue": self.doctor_queue,
             "audit_log": self.audit_log[-500:],
             "processed_ops": self.processed_ops,
@@ -198,6 +247,7 @@ class Store:
             self.visits = raw.get("visits", [])
             self.alerts = raw.get("alerts", [])
             self.doctors = raw.get("doctors") or _seed_doctors()
+            self.staff_users = raw.get("staff_users") or _seed_staff_users()
             self.doctor_queue = raw.get("doctor_queue", [])
             self.audit_log = raw.get("audit_log", [])
             self.processed_ops = raw.get("processed_ops", {})
@@ -213,6 +263,7 @@ class Store:
         self.visits = []
         self.alerts = []
         self.doctors = _seed_doctors()
+        self.staff_users = _seed_staff_users()
         self.doctor_queue = []
         self.audit_log = []
         self.processed_ops = {}
@@ -623,14 +674,33 @@ class Store:
         self.doctor_queue.append(entry)
         return entry
 
-    def register_doctor(self, name: str, specialty: str, hospital: str, phone: str, pin_hash: str) -> dict:
+    def register_doctor(
+        self,
+        name: str,
+        specialty: str,
+        hospital: str,
+        phone: str,
+        pin_hash: str,
+        email: str = "",
+        google_sub: str = "",
+    ) -> dict:
+        norm_phone = _norm_digits(phone)
+        norm_email = (email or "").strip().lower()
+        for existing in self.doctors.values():
+            if len(norm_phone) >= 10 and _norm_digits(existing.get("phone", "")).endswith(norm_phone[-10:]):
+                raise ValueError("A doctor account with this phone number already exists")
+            if norm_email and (existing.get("email") or "").lower() == norm_email:
+                raise ValueError("A doctor account with this email already exists")
+
         sid = self._next_doctor_sahayak_id()
         doc = {
             "sahayak_id": sid,
             "name": name.strip(),
-            "specialty": specialty.strip(),
+            "specialty": specialty.strip() or "General & Emergency Medicine",
             "hospital": hospital.strip() or "Hosahalli Block PHC",
             "phone": phone.strip(),
+            "email": norm_email,
+            "google_sub": google_sub,
             "pin_hash": pin_hash,
             "created_at": _now_iso(),
         }
@@ -642,10 +712,129 @@ class Store:
         ident = (identifier or "").strip().lower()
         if not ident:
             return None
+        digits = _norm_digits(ident)
         for d in self.doctors.values():
-            if d["sahayak_id"].lower() == ident or d["name"].lower() == ident:
+            d_digits = _norm_digits(d.get("phone", ""))
+            if (
+                d["sahayak_id"].lower() == ident
+                or d["name"].lower() == ident
+                or (d.get("email") and d["email"].lower() == ident)
+                or (d.get("google_sub") and d["google_sub"].lower() == ident)
+                or (len(digits) >= 10 and d_digits and d_digits.endswith(digits[-10:]))
+            ):
                 return d
         return None
+
+    def register_staff_user(
+        self,
+        role: str,
+        name: str,
+        phone: str,
+        pin_hash: str,
+        email: str = "",
+        google_sub: str = "",
+        hospital: str = "Hosahalli Block PHC",
+    ) -> dict:
+        norm_phone = _norm_digits(phone)
+        norm_email = (email or "").strip().lower()
+        for existing in self.staff_users.values():
+            if existing.get("role") != role:
+                continue
+            if len(norm_phone) >= 10 and _norm_digits(existing.get("phone", "")).endswith(norm_phone[-10:]):
+                raise ValueError(f"An {role} account with this phone number already exists")
+            if norm_email and (existing.get("email") or "").lower() == norm_email:
+                raise ValueError(f"An {role} account with this email already exists")
+
+        sid = self._next_staff_sahayak_id(role)
+        title = "PHC Medical Officer / Supervisor" if role == "supervisor" else "ASHA Health Worker"
+        user = {
+            "sahayak_id": sid,
+            "id": sid,
+            "name": name.strip(),
+            "role": role,
+            "title": title,
+            "phc": hospital.strip() or "Hosahalli Block PHC",
+            "phone": phone.strip(),
+            "email": norm_email,
+            "google_sub": google_sub,
+            "pin_hash": pin_hash,
+            "created_at": _now_iso(),
+        }
+        self.staff_users[sid] = user
+        self._save()
+        return {k: v for k, v in user.items() if k != "pin_hash"}
+
+    def find_staff_user(self, role: str, identifier: str) -> dict | None:
+        ident = (identifier or "").strip().lower()
+        if not ident:
+            return None
+        digits = _norm_digits(ident)
+        for u in self.staff_users.values():
+            if u.get("role") != role:
+                continue
+            u_digits = _norm_digits(u.get("phone", ""))
+            if (
+                u["sahayak_id"].lower() == ident
+                or (u.get("id") or "").lower() == ident
+                or u["name"].lower() == ident
+                or (u.get("email") and u["email"].lower() == ident)
+                or (u.get("google_sub") and u["google_sub"].lower() == ident)
+                or (len(digits) >= 10 and u_digits and u_digits.endswith(digits[-10:]))
+            ):
+                return u
+        return None
+
+    def register_patient_account(
+        self,
+        name: str,
+        phone: str,
+        pin_hash: str,
+        village: str = "Hosahalli",
+        category: str = "pregnant",
+        age: int | None = None,
+        email: str = "",
+        google_sub: str = "",
+    ) -> dict:
+        norm_phone = _norm_digits(phone)
+        norm_email = (email or "").strip().lower()
+        for existing in self.patients.values():
+            if len(norm_phone) >= 10 and _norm_digits(existing.get("phone", "")).endswith(norm_phone[-10:]):
+                raise ValueError("A patient account with this phone number already exists")
+            if norm_email and (existing.get("email") or "").lower() == norm_email:
+                raise ValueError("A patient account with this email already exists")
+
+        created = self.create_patient({
+            "name": name,
+            "phone": phone,
+            "village": village,
+            "category": category,
+            "age": age,
+        })
+        raw_p = self.patients[created["id"]]
+        raw_p["pin_hash"] = pin_hash
+        raw_p["email"] = norm_email
+        raw_p["google_sub"] = google_sub
+        self._save()
+        return self._enrich_patient(raw_p)
+
+    def find_patient_auth(self, identifier: str) -> dict | None:
+        ident = (identifier or "").strip().lower()
+        if not ident:
+            return None
+        digits = _norm_digits(ident)
+        matches = []
+        for p in self.patients.values():
+            p_digits = _norm_digits(p.get("phone", ""))
+            if (
+                p["id"].lower() == ident
+                or (p.get("sahayak_id") or "").lower() == ident
+                or p["name"].lower() == ident
+                or (p.get("email") and p["email"].lower() == ident)
+                or (p.get("google_sub") and p["google_sub"].lower() == ident)
+                or (len(digits) >= 10 and p_digits and p_digits.endswith(digits[-10:]))
+            ):
+                matches.append(p)
+        return matches[0] if len(matches) == 1 else None
 
     def list_doctors(self) -> list[dict]:
         return [{k: v for k, v in d.items() if k != "pin_hash"} for d in self.doctors.values()]

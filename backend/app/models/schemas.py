@@ -78,6 +78,31 @@ class DoctorRegisterRequest(BaseModel):
     pin: str
 
 
+class RegisterAccountRequest(BaseModel):
+    role: str = "patient"  # "asha" | "doctor" | "supervisor" | "patient"
+    name: str
+    phone: str = ""
+    email: str = ""
+    pin: str
+    specialty: str = "General & Emergency Medicine"
+    hospital: str = "Hosahalli Block PHC"
+    village: str = "Hosahalli"
+    category: str = "pregnant"
+    age: int | None = None
+    admin_code: str = ""
+    language: str = "en"
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: str
+    role: str = "patient"  # "asha" | "doctor" | "supervisor" | "patient"
+    language: str = "en"
+    specialty: str = "General & Emergency Medicine"
+    hospital: str = "Hosahalli Block PHC"
+    phone: str = ""
+    admin_code: str = ""
+
+
 class DoctorQueueUpdateRequest(BaseModel):
     status: str = "in_consultation"  # "waiting" | "in_consultation" | "completed"
     doctor_note: str | None = None
@@ -92,6 +117,7 @@ class DoctorPrescribeRequest(BaseModel):
 
 class OtpRequest(BaseModel):
     identifier: str
+    role: str = "patient"
 
 
 class AlertActionRequest(BaseModel):
