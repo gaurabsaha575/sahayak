@@ -159,11 +159,15 @@ export default function PatientPortal({
       <section className="briefing-studio" style={{ marginBottom: 20 }}>
         <div className="briefing-studio-head">
           <div>
-            <div className="briefing-kicker">
-              {t("portalWelcome")}, {patient.name} · {patient.village}
-              {patient.sahayak_id ? ` · ID: ${patient.sahayak_id}` : ""}
+            <div className="briefing-kicker" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span>{t("portalWelcome")}, {patient.name} · {patient.village}</span>
+              {patient.sahayak_id && (
+                <span className="sahayak-id-tag light" style={{ marginTop: 0, padding: "2px 8px", fontSize: "0.72rem" }}>
+                  {patient.sahayak_id}
+                </span>
+              )}
             </div>
-            <h1 style={{ margin: "4px 0 0", fontSize: "1.45rem", color: "#fff" }}>
+            <h1 style={{ margin: "6px 0 0", fontSize: "clamp(1.3rem, 1rem + 1vw, 1.65rem)", color: "#fff" }}>
               {t("portalMyStatus")}
             </h1>
           </div>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { deletePatient, getPatients } from "../api/client.js";
 import AddPatientModal from "../components/AddPatientModal.jsx";
-import { IconSearch } from "../components/Icons.jsx";
+import { IconSearch, IconUsers } from "../components/Icons.jsx";
 import PatientCard from "../components/PatientCard.jsx";
 import PatientDetail from "../components/PatientDetail.jsx";
 import { useT } from "../i18n/translations.js";
@@ -142,7 +142,7 @@ export default function Patients({
 
           {filtered.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon">👥</div>
+              <div className="empty-state-icon"><IconUsers size={24} /></div>
               <h3>{t("noPatientsMatch")}</h3>
               <p className="small muted">Try adjusting your filters.</p>
             </div>

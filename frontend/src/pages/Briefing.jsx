@@ -214,7 +214,7 @@ export default function Briefing({ language, voice, onStartVisit, onCall, onOpen
 
           {filteredVisits.length === 0 ? (
             <div className="empty-state">
-              <div className="empty-state-icon">📋</div>
+              <div className="empty-state-icon"><IconSun size={24} /></div>
               <h3>{t("noVisitsMatch")}</h3>
               <p className="small muted">Try a different filter.</p>
             </div>
