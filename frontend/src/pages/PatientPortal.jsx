@@ -5,8 +5,10 @@ import {
   IconCheck,
   IconMic,
   IconPhone,
+  IconRx,
   IconShieldAlert,
   IconStop,
+  IconStethoscope,
   IconVolume,
 } from "../components/Icons.jsx";
 import RiskBadge from "../components/RiskBadge.jsx";
@@ -300,8 +302,91 @@ export default function PatientPortal({
           </section>
         </div>
 
-        {/* Right Column: Patient's Care Plan */}
-        <div className="detail-pane">
+        {/* Right Column: Doctor Prescription + Patient's Care Plan */}
+        <div className="detail-pane" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {patient.latest_doctor_prescription && (
+            <section className="rx-sheet triage-green" aria-label="Doctor Prescription">
+              <div className="rx-header">
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <div className="rx-symbol">
+                    <IconRx size={19} />
+                  </div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: "1.05rem" }}>Doctor Prescription &amp; Advice</h3>
+                    <div className="small muted">
+                      {new Date(patient.latest_doctor_prescription.timestamp).toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })}
+                    </div>
+                  </div>
+                </div>
+                <span className="status-tag green">DOCTOR VERIFIED</span>
+              </div>
+
+              <div
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  background: "var(--surface-subtle)",
+                  border: "1px solid var(--border)",
+                  marginBottom: 12,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: "0.95rem" }}>
+                  <IconStethoscope size={15} /> {patient.latest_doctor_prescription.doctor_name}
+                </div>
+                <div className="small muted" style={{ marginTop: 2 }}>
+                  {patient.latest_doctor_prescription.specialty}
+                  {patient.latest_doctor_prescription.hospital
+                    ? ` · ${patient.latest_doctor_prescription.hospital}`
+                    : ""}
+                </div>
+                {patient.latest_doctor_prescription.doctor_id && (
+                  <div className="sahayak-id-tag" style={{ marginTop: 6 }}>
+                    Doctor ID: {patient.latest_doctor_prescription.doctor_id}
+                  </div>
+                )}
+              </div>
+
+              {patient.latest_doctor_prescription.doctor_note && (
+                <div style={{ marginBottom: 12 }}>
+                  <div className="vital-label">Doctor Assessment</div>
+                  <p style={{ margin: "4px 0 0", fontSize: "0.95rem", lineHeight: 1.55 }}>
+                    {patient.latest_doctor_prescription.doctor_note}
+                  </p>
+                </div>
+              )}
+
+              {patient.latest_doctor_prescription.prescribed_medicines && (
+                <div className="rx-med-card" style={{ marginBottom: 12 }}>
+                  <div className="vital-label">Prescribed Medicines &amp; Dosage</div>
+                  <p style={{ margin: "4px 0 0", fontWeight: 600, fontSize: "0.95rem", whiteSpace: "pre-line" }}>
+                    {patient.latest_doctor_prescription.prescribed_medicines}
+                  </p>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  const rxObj = patient.latest_doctor_prescription;
+                  const txt = `Prescription from ${rxObj.doctor_name}, ${rxObj.specialty}. ${rxObj.doctor_note || ""}. Medicines: ${rxObj.prescribed_medicines || "None"}`;
+                  voice?.speaking
+                    ? voice.stop()
+                    : voice?.speak(txt, { lang: language, fallbackText: txt });
+                }}
+              >
+                {voice?.speaking ? <IconStop size={14} /> : <IconVolume size={15} />}
+                {voice?.speaking ? t("stopAudio") : t("readRxAloud")}
+              </button>
+            </section>
+          )}
+
           <CarePlanCard carePlan={carePlan} voice={voice} language={language} />
         </div>
       </div>

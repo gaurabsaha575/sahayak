@@ -76,6 +76,13 @@ class DoctorRegisterRequest(BaseModel):
 class DoctorQueueUpdateRequest(BaseModel):
     status: str = "in_consultation"  # "waiting" | "in_consultation" | "completed"
     doctor_note: str | None = None
+    prescribed_medicines: str | None = None
+
+
+class DoctorPrescribeRequest(BaseModel):
+    doctor_note: str = ""
+    prescribed_medicines: str = ""
+    status: str = "completed"
 
 
 class OtpRequest(BaseModel):

@@ -1,7 +1,7 @@
 """Doctor panel routes: specialty queue, emergency prioritization, and Sahayak ID medical history lookup."""
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.models.schemas import DoctorQueueUpdateRequest
+from app.models.schemas import DoctorPrescribeRequest, DoctorQueueUpdateRequest
 from app.services.security import require_clinical, require_doctor
 from app.services.store import DOCTOR_SPECIALTIES, store
 
@@ -61,7 +61,12 @@ def update_queue_item(
     req: DoctorQueueUpdateRequest,
     user: dict = Depends(require_doctor),
 ):
-    updated = store.update_doctor_queue(assignment_id, req.status, req.doctor_note)
+    updated = store.update_doctor_queue(
+        assignment_id,
+        req.status,
+        req.doctor_note,
+        req.prescribed_medicines,
+    )
     if not updated:
         raise HTTPException(status_code=404, detail="Queue assignment not found")
     store.record_audit(
@@ -72,3 +77,28 @@ def update_queue_item(
         f"Status={updated['status']}",
     )
     return {"assignment": updated}
+
+
+@router.post("/patient/{patient_id}/prescribe")
+def prescribe_for_patient(
+    patient_id: str,
+    req: DoctorPrescribeRequest,
+    user: dict = Depends(require_doctor),
+):
+    saved = store.save_doctor_prescription(
+        patient_id=patient_id,
+        doctor_user=user,
+        doctor_note=req.doctor_note,
+        prescribed_medicines=req.prescribed_medicines,
+        status=req.status,
+    )
+    if not saved:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    store.record_audit(
+        user["sub"],
+        user["role"],
+        "DOCTOR_PRESCRIPTION_SAVED",
+        saved.get("sahayak_id") or patient_id,
+        f"Doctor={user.get('name', user['sub'])}",
+    )
+    return {"assignment": saved, "patient": store.get_patient(patient_id)}

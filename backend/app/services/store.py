@@ -685,17 +685,101 @@ class Store:
             ),
         )
 
-    def update_doctor_queue(self, assignment_id: str, status: str, doctor_note: str | None = None) -> dict | None:
+    def update_doctor_queue(
+        self,
+        assignment_id: str,
+        status: str,
+        doctor_note: str | None = None,
+        prescribed_medicines: str | None = None,
+    ) -> dict | None:
         for q in self.doctor_queue:
             if q["id"] == assignment_id:
                 if status in ("waiting", "in_consultation", "completed"):
                     q["status"] = status
                 if doctor_note is not None:
                     q["doctor_note"] = doctor_note.strip()
+                if prescribed_medicines is not None:
+                    q["prescribed_medicines"] = prescribed_medicines.strip()
                 q["updated_at"] = _now_iso()
+                self._sync_latest_prescription_to_patient(q)
                 self._save()
                 return q
         return None
+
+    def _sync_latest_prescription_to_patient(self, q: dict):
+        p = self.patients.get(q.get("patient_id"))
+        if not p:
+            return
+        if not (q.get("doctor_note") or q.get("prescribed_medicines")):
+            return
+        doc = self.doctors.get(q.get("doctor_id")) or {}
+        p["latest_doctor_prescription"] = {
+            "assignment_id": q["id"],
+            "doctor_id": q.get("doctor_id", ""),
+            "doctor_name": q.get("doctor_name", ""),
+            "specialty": q.get("specialty", ""),
+            "hospital": doc.get("hospital", "Hosahalli Block PHC"),
+            "doctor_note": q.get("doctor_note", ""),
+            "prescribed_medicines": q.get("prescribed_medicines", ""),
+            "status": q.get("status", "completed"),
+            "timestamp": q.get("updated_at") or q.get("created_at") or _now_iso(),
+        }
+
+    def save_doctor_prescription(
+        self,
+        patient_id: str,
+        doctor_user: dict,
+        doctor_note: str = "",
+        prescribed_medicines: str = "",
+        status: str = "completed",
+    ) -> dict | None:
+        p = self.patients.get(patient_id)
+        if not p:
+            return None
+        doc_id = doctor_user.get("sub") or "SHK-D-1001"
+        doc = self.doctors.get(doc_id) or {}
+        doc_name = doctor_user.get("name") or doc.get("name") or "Attending Doctor"
+        specialty = doctor_user.get("specialty") or doc.get("specialty") or "General Medicine"
+
+        # Update existing active queue item if present, else create a consultation record
+        for q in reversed(self.doctor_queue):
+            if q.get("patient_id") == patient_id and q.get("status") != "completed":
+                return self.update_doctor_queue(
+                    q["id"],
+                    status=status,
+                    doctor_note=doctor_note,
+                    prescribed_medicines=prescribed_medicines,
+                )
+
+        entry = {
+            "id": self._next_id("dq"),
+            "patient_id": p["id"],
+            "sahayak_id": p.get("sahayak_id") or p["id"],
+            "patient_name": p["name"],
+            "village": p.get("village", ""),
+            "category": p.get("category", "unknown"),
+            "age": p.get("age"),
+            "phone": p.get("phone", ""),
+            "doctor_id": doc_id,
+            "doctor_name": doc_name,
+            "specialty": specialty,
+            "priority": "emergency" if p.get("risk", {}).get("level") == "red" else "routine",
+            "source": "doctor_consult",
+            "reason_codes": p.get("risk", {}).get("reason_codes", []),
+            "bp_systolic": p.get("bp_systolic"),
+            "bp_diastolic": p.get("bp_diastolic"),
+            "clinical_summary": "",
+            "care_plan": p.get("last_care_plan"),
+            "status": status if status in ("waiting", "in_consultation", "completed") else "completed",
+            "doctor_note": doctor_note.strip(),
+            "prescribed_medicines": prescribed_medicines.strip(),
+            "created_at": _now_iso(),
+            "updated_at": _now_iso(),
+        }
+        self.doctor_queue.append(entry)
+        self._sync_latest_prescription_to_patient(entry)
+        self._save()
+        return entry
 
 
 store = Store(persist_path=_default_persist_path())

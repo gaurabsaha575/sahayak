@@ -118,6 +118,8 @@ export const lookupPatientBySahayakId = (q) =>
   req(`/doctors/lookup?q=${encodeURIComponent(q)}`);
 export const updateDoctorQueueItem = (assignmentId, payload) =>
   req(`/doctors/queue/${assignmentId}/update`, { method: "POST", body: payload });
+export const saveDoctorPrescription = (patientId, payload) =>
+  req(`/doctors/patient/${patientId}/prescribe`, { method: "POST", body: payload });
 
 export async function downloadRchCsv() {
   const token = getAuthToken();

@@ -341,6 +341,7 @@ export default function App() {
           <DoctorPanel
             user={session.user}
             language={language}
+            voice={voice}
             refreshTick={refreshTick}
             showToast={showToast}
           />

@@ -1,15 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getDoctorQueue,
   lookupPatientBySahayakId,
+  saveDoctorPrescription,
   updateDoctorQueueItem,
 } from "../api/client.js";
 import {
   IconCheck,
   IconMapPin,
+  IconMic,
   IconPhone,
+  IconRx,
   IconSearch,
   IconShieldAlert,
+  IconStop,
   IconStethoscope,
 } from "../components/Icons.jsx";
 import { formatCategoryDetail } from "../components/PatientCard.jsx";
@@ -34,6 +38,7 @@ function formatTimestamp(iso) {
 export default function DoctorPanel({
   user,
   language = "en",
+  voice,
   refreshTick,
   showToast,
 }) {
@@ -41,27 +46,43 @@ export default function DoctorPanel({
   const [queueData, setQueueData] = useState({ queue: [], counts: {} });
   const [scope, setScope] = useState("mine"); // "mine" | "all"
   const [filterPriority, setFilterPriority] = useState("all"); // "all" | "emergency" | "routine"
-  const [filterStatus, setFilterStatus] = useState("active"); // "active" | "completed" | "all"
+  const [filterStatus, setFilterStatus] = useState("active"); // "active" | "completed"
   const [lookupQuery, setLookupQuery] = useState("");
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [activeAssignment, setActiveAssignment] = useState(null);
   const [consultNote, setConsultNote] = useState("");
+  const [prescribedMeds, setPrescribedMeds] = useState("");
+  const [dictatingField, setDictatingField] = useState(null); // "note" | "meds" | null
   const [lookupBusy, setLookupBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
   const [err, setErr] = useState("");
+
+  const baseTextRef = useRef("");
+
+  const syncFieldsFromSelection = (patient, assignment) => {
+    setActiveAssignment(assignment || null);
+    setConsultNote(
+      assignment?.doctor_note || patient?.latest_doctor_prescription?.doctor_note || ""
+    );
+    setPrescribedMeds(
+      assignment?.prescribed_medicines ||
+        patient?.latest_doctor_prescription?.prescribed_medicines ||
+        ""
+    );
+  };
 
   const loadQueue = () => {
     setErr("");
     getDoctorQueue({ mine: scope === "mine" })
       .then((data) => {
         setQueueData(data);
-        // Auto-select top priority patient if nothing selected yet
         if (!selectedPatient && data.queue?.length) {
           const top = data.queue[0];
-          setActiveAssignment(top);
-          setConsultNote(top.doctor_note || "");
           lookupPatientBySahayakId(top.sahayak_id || top.patient_id)
-            .then((res) => setSelectedPatient(res.patient))
+            .then((res) => {
+              setSelectedPatient(res.patient);
+              syncFieldsFromSelection(res.patient, top);
+            })
             .catch(() => {});
         }
       })
@@ -84,8 +105,7 @@ export default function DoctorPanel({
       const matchingQueue = (queueData.queue || []).find(
         (item) => item.patient_id === res.patient.id && item.status !== "completed"
       );
-      setActiveAssignment(matchingQueue || null);
-      setConsultNote(matchingQueue?.doctor_note || "");
+      syncFieldsFromSelection(res.patient, matchingQueue || null);
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -95,36 +115,84 @@ export default function DoctorPanel({
 
   const openFromQueue = async (item) => {
     setErr("");
-    setActiveAssignment(item);
-    setConsultNote(item.doctor_note || "");
     try {
       const res = await lookupPatientBySahayakId(item.sahayak_id || item.patient_id);
       setSelectedPatient(res.patient);
+      syncFieldsFromSelection(res.patient, item);
     } catch (e) {
       setErr(e.message);
     }
   };
 
-  const handleStatusUpdate = async (assignmentId, nextStatus) => {
+  const toggleDictation = (field) => {
+    if (!voice) return;
+    if (voice.listening) {
+      voice.stopListening();
+      setDictatingField(null);
+      return;
+    }
+    const existing = (field === "note" ? consultNote : prescribedMeds).trim();
+    baseTextRef.current = existing;
+    setDictatingField(field);
+    voice.listen({
+      lang: language,
+      continuous: true,
+      onInterim: (committed, interim) => {
+        const prefix = baseTextRef.current;
+        const spoken = [committed, interim].filter(Boolean).join(" ").trim();
+        const combined = prefix ? (spoken ? `${prefix} ${spoken}` : prefix) : spoken;
+        if (field === "note") setConsultNote(combined);
+        else setPrescribedMeds(combined);
+      },
+      onFinal: (committed) => {
+        const prefix = baseTextRef.current;
+        const combined = prefix ? `${prefix} ${committed}`.trim() : committed;
+        if (field === "note") setConsultNote(combined);
+        else setPrescribedMeds(combined);
+      },
+      onEnd: (finalText) => {
+        setDictatingField(null);
+        const prefix = baseTextRef.current;
+        const clean = (finalText || "").trim();
+        if (clean) {
+          const combined = prefix ? `${prefix} ${clean}`.trim() : clean;
+          if (field === "note") setConsultNote(combined);
+          else setPrescribedMeds(combined);
+        }
+      },
+    });
+  };
+
+  const handleSaveConsult = async (nextStatus) => {
+    if (!selectedPatient) return;
     setSaveBusy(true);
     setErr("");
     try {
-      const res = await updateDoctorQueueItem(assignmentId, {
-        status: nextStatus,
-        doctor_note: consultNote,
-      });
-      setActiveAssignment(res.assignment);
+      if (activeAssignment) {
+        const res = await updateDoctorQueueItem(activeAssignment.id, {
+          status: nextStatus,
+          doctor_note: consultNote,
+          prescribed_medicines: prescribedMeds,
+        });
+        setActiveAssignment(res.assignment);
+      } else {
+        const res = await saveDoctorPrescription(selectedPatient.id, {
+          doctor_note: consultNote,
+          prescribed_medicines: prescribedMeds,
+          status: nextStatus,
+        });
+        setActiveAssignment(res.assignment);
+        if (res.patient) setSelectedPatient(res.patient);
+      }
       showToast?.(
         nextStatus === "completed"
-          ? "Consultation marked completed"
+          ? "Prescription saved & sent to patient portal"
           : "Consultation updated"
       );
       loadQueue();
-      if (selectedPatient?.id) {
-        lookupPatientBySahayakId(selectedPatient.sahayak_id || selectedPatient.id)
-          .then((d) => setSelectedPatient(d.patient))
-          .catch(() => {});
-      }
+      lookupPatientBySahayakId(selectedPatient.sahayak_id || selectedPatient.id)
+        .then((d) => setSelectedPatient(d.patient))
+        .catch(() => {});
     } catch (e) {
       setErr(e.message);
     } finally {
@@ -347,7 +415,7 @@ export default function DoctorPanel({
           )}
         </div>
 
-        {/* Right: Complete Medical History & Doctor Consultation */}
+        {/* Right: Complete Medical History & Doctor Consultation / Prescription */}
         <div className="detail-pane">
           {!selectedPatient ? (
             <div className="card empty-state">
@@ -433,62 +501,118 @@ export default function DoctorPanel({
                 </div>
               </div>
 
-              {/* Doctor Consultation Box (when opened from queue or active assignment exists) */}
-              {activeAssignment && (
-                <div
-                  className="card card-compact"
-                  style={{
-                    marginTop: 16,
-                    background: "var(--surface-subtle)",
-                    boxShadow: "none",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                    <div className="vital-label" style={{ margin: 0 }}>
-                      Doctor Consultation · {activeAssignment.specialty}
-                    </div>
+              {/* Doctor Consultation & Prescription Box (for any selected patient) */}
+              <div
+                className="card card-compact"
+                style={{
+                  marginTop: 16,
+                  background: "var(--surface-subtle)",
+                  boxShadow: "none",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+                  <div className="vital-label" style={{ margin: 0, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <IconRx size={14} /> Doctor Consultation &amp; Prescription
+                  </div>
+                  {activeAssignment && (
                     <span className={`status-tag ${activeAssignment.priority === "emergency" ? "red" : "green"}`}>
                       {activeAssignment.priority.toUpperCase()}
                     </span>
+                  )}
+                </div>
+                {activeAssignment && (
+                  <div className="small muted" style={{ marginBottom: 10 }}>
+                    Allotted: <strong>{formatTimestamp(activeAssignment.created_at)}</strong> · {activeAssignment.specialty}
                   </div>
-                  <div className="small muted" style={{ marginBottom: 8 }}>
-                    Visiting / Allotted Time: <strong>{formatTimestamp(activeAssignment.created_at)}</strong>
-                  </div>
+                )}
 
-                  <label htmlFor="doc-consult-note" className="small muted">
-                    Clinical Assessment, Diagnosis &amp; Orders
-                  </label>
+                {/* Clinical Assessment / Situation */}
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                    <label htmlFor="doc-consult-note" className="small muted" style={{ marginBottom: 0 }}>
+                      Clinical Situation &amp; Assessment
+                    </label>
+                    {voice && (
+                      <button
+                        type="button"
+                        className={`btn btn-sm${voice.listening && dictatingField === "note" ? " btn-danger" : " btn-secondary"}`}
+                        onClick={() => toggleDictation("note")}
+                      >
+                        {voice.listening && dictatingField === "note" ? <IconStop size={13} /> : <IconMic size={13} />}
+                        {voice.listening && dictatingField === "note" ? "Stop" : "Speak"}
+                      </button>
+                    )}
+                  </div>
+                  {voice?.listening && dictatingField === "note" && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                      <div className="mic-meter-wrap"><div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} /></div>
+                      <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>Listening...</span>
+                    </div>
+                  )}
                   <textarea
                     id="doc-consult-note"
                     className="textarea-clinical"
-                    style={{ minHeight: 80, marginBottom: 10 }}
+                    style={{ minHeight: 80 }}
                     value={consultNote}
                     onChange={(e) => setConsultNote(e.target.value)}
-                    placeholder="Record clinical findings, prescribed treatment, or referral instructions..."
+                    placeholder="Speak continuously or type clinical findings, vitals assessment, diagnosis..."
                   />
+                </div>
 
-                  <div className="quick-actions">
-                    {activeAssignment.status === "waiting" && (
+                {/* Prescribed Medicines & Instructions */}
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                    <label htmlFor="doc-rx-meds" className="small muted" style={{ marginBottom: 0 }}>
+                      Prescribed Medicines &amp; Dosage Instructions
+                    </label>
+                    {voice && (
                       <button
                         type="button"
-                        className="btn btn-secondary"
-                        disabled={saveBusy}
-                        onClick={() => handleStatusUpdate(activeAssignment.id, "in_consultation")}
+                        className={`btn btn-sm${voice.listening && dictatingField === "meds" ? " btn-danger" : " btn-secondary"}`}
+                        onClick={() => toggleDictation("meds")}
                       >
-                        Start Consultation
+                        {voice.listening && dictatingField === "meds" ? <IconStop size={13} /> : <IconMic size={13} />}
+                        {voice.listening && dictatingField === "meds" ? "Stop" : "Speak Rx"}
                       </button>
                     )}
+                  </div>
+                  {voice?.listening && dictatingField === "meds" && (
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                      <div className="mic-meter-wrap"><div className="mic-meter-fill" style={{ width: `${Math.max(10, voice.micLevel)}%` }} /></div>
+                      <span className="small" style={{ color: "var(--color-red-text)", fontWeight: 700 }}>Listening...</span>
+                    </div>
+                  )}
+                  <textarea
+                    id="doc-rx-meds"
+                    className="textarea-clinical"
+                    style={{ minHeight: 84 }}
+                    value={prescribedMeds}
+                    onChange={(e) => setPrescribedMeds(e.target.value)}
+                    placeholder="Speak continuously or type prescribed medicines, dosage, duration, and follow-up..."
+                  />
+                </div>
+
+                <div className="quick-actions">
+                  {activeAssignment && activeAssignment.status === "waiting" && (
                     <button
                       type="button"
-                      className="btn"
+                      className="btn btn-secondary"
                       disabled={saveBusy}
-                      onClick={() => handleStatusUpdate(activeAssignment.id, "completed")}
+                      onClick={() => handleSaveConsult("in_consultation")}
                     >
-                      <IconCheck size={15} /> Complete Consultation
+                      Save Draft
                     </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={saveBusy || (!consultNote.trim() && !prescribedMeds.trim())}
+                    onClick={() => handleSaveConsult("completed")}
+                  >
+                    <IconCheck size={15} /> {saveBusy ? "Saving..." : "Save & Send to Patient"}
+                  </button>
                 </div>
-              )}
+              </div>
 
               {/* Longitudinal Visit History */}
               <div style={{ marginTop: 18 }}>
@@ -523,23 +647,32 @@ export default function DoctorPanel({
                 )}
               </div>
 
-              {/* Previous Doctor Notes */}
-              {(selectedPatient.doctor_consultations || []).some((c) => c.doctor_note) && (
+              {/* Previous Doctor Notes & Prescriptions */}
+              {(selectedPatient.doctor_consultations || []).some((c) => c.doctor_note || c.prescribed_medicines) && (
                 <div style={{ marginTop: 16 }}>
                   <div className="vital-label" style={{ marginBottom: 8 }}>
-                    Previous Doctor Notes
+                    Doctor Consultations &amp; Prescriptions
                   </div>
                   <div className="kv-list">
                     {selectedPatient.doctor_consultations
-                      .filter((c) => c.doctor_note)
+                      .filter((c) => c.doctor_note || c.prescribed_medicines)
                       .map((c) => (
                         <div className="kv-row" key={c.id}>
-                          <div>
+                          <div style={{ minWidth: 0 }}>
                             <div style={{ fontWeight: 600, fontSize: "0.88rem" }}>
                               {c.doctor_name} ({c.specialty})
                             </div>
-                            <div className="small" style={{ marginTop: 2 }}>{c.doctor_note}</div>
-                            <div className="small muted" style={{ marginTop: 2 }}>
+                            {c.doctor_note && (
+                              <div className="small" style={{ marginTop: 3 }}>
+                                <strong>Assessment:</strong> {c.doctor_note}
+                              </div>
+                            )}
+                            {c.prescribed_medicines && (
+                              <div className="small" style={{ marginTop: 3, color: "var(--color-primary-dark)" }}>
+                                <strong>Rx:</strong> {c.prescribed_medicines}
+                              </div>
+                            )}
+                            <div className="small muted" style={{ marginTop: 3 }}>
                               {formatTimestamp(c.updated_at || c.created_at)}
                             </div>
                           </div>
