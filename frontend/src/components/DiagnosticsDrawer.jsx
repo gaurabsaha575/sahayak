@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
-import { getRules } from "../api/client.js";
+import { useEffect } from "react";
 import { useT } from "../i18n/translations.js";
 import { IconRefresh, IconX } from "./Icons.jsx";
-import RiskBadge from "./RiskBadge.jsx";
 
 export default function DiagnosticsDrawer({
   open,
@@ -16,14 +14,6 @@ export default function DiagnosticsDrawer({
   onSyncNow,
 }) {
   const t = useT(language);
-  const [rules, setRules] = useState([]);
-
-  useEffect(() => {
-    if (!open) return;
-    getRules()
-      .then((d) => setRules(d.rules || []))
-      .catch(() => {});
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +35,7 @@ export default function DiagnosticsDrawer({
           <div>
             <h2 className="drawer-title" style={{ margin: 0 }}>{t("synced")}</h2>
             <p className="small muted" style={{ margin: "2px 0 0" }}>
-              {isOnline ? "Cloud sync active" : t("offline")}
+              {isOnline ? "Online" : t("offline")}
             </p>
           </div>
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label={t("cancel")}>
@@ -56,35 +46,19 @@ export default function DiagnosticsDrawer({
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {error && (
             <div className="alert-banner warn" style={{ marginBottom: 0 }}>
-              <span>{t("offline")} — changes are saved on this device and will sync automatically.</span>
+              <span>{t("offline")} — changes are saved on this device.</span>
             </div>
           )}
 
           <div className="card card-compact" style={{ background: "var(--surface-subtle)", boxShadow: "none" }}>
             <div className="diag-row">
-              <span className="diag-label">Connection</span>
-              <span className="diag-value" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                <span
-                  className="sync-dot"
-                  style={{ background: isOnline ? "var(--color-green)" : "var(--color-red)" }}
-                />
-                {isOnline ? "Online" : t("offline")}
-              </span>
-            </div>
-            <div className="diag-row">
               <span className="diag-label">Last synced</span>
               <span className="diag-value">{lastSyncedLabel}</span>
             </div>
-            <div className="diag-row">
-              <span className="diag-label">Pending records</span>
-              <span className="diag-value">
-                {pendingSyncCount === 0 ? "All caught up" : `${pendingSyncCount} ${t("pending")}`}
-              </span>
-            </div>
-            {health?.version && (
+            {pendingSyncCount > 0 && (
               <div className="diag-row">
-                <span className="diag-label">App version</span>
-                <span className="diag-value">v{health.version}</span>
+                <span className="diag-label">{t("pending")}</span>
+                <span className="diag-value">{pendingSyncCount}</span>
               </div>
             )}
           </div>
@@ -92,25 +66,6 @@ export default function DiagnosticsDrawer({
           <button type="button" className="btn" style={{ width: "100%" }} onClick={onSyncNow} disabled={syncing}>
             <IconRefresh size={15} /> {syncing ? t("syncing") : "Sync now"}
           </button>
-
-          {rules.length > 0 && (
-            <div style={{ marginTop: 4 }}>
-              <div className="vital-label" style={{ marginBottom: 8 }}>
-                {t("rulebook")} ({rules.length})
-              </div>
-              <div className="kv-list">
-                {rules.map((r) => (
-                  <div className="kv-row" key={r.id}>
-                    <div style={{ minWidth: 0 }}>
-                      <strong style={{ fontSize: "0.82rem" }}>{r.id}</strong>{" "}
-                      <span className="small muted">{r.description}</span>
-                    </div>
-                    <RiskBadge level={r.level} language={language} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </aside>
     </div>
