@@ -1,85 +1,87 @@
-import { useEffect, useState } from "react";
-import { getPatients, login } from "../api/client.js";
+import { useState } from "react";
+import { login, requestOtp } from "../api/client.js";
 import {
   BrandLogo,
-  IconGlobe,
+  IconCheck,
   IconShieldAlert,
   IconStethoscope,
   IconUsers,
 } from "../components/Icons.jsx";
 import { LANG_NAMES, useT } from "../i18n/translations.js";
 
+const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE !== "false";
+
 export default function Login({ language, onLanguageChange, onAuthenticated }) {
   const t = useT(language);
-  const [role, setRole] = useState("asha"); // "asha" | "patient"
-  const [staffType, setStaffType] = useState("asha"); // "asha" | "supervisor"
+  const [role, setRole] = useState("asha"); // "asha" | "supervisor" | "patient"
   const [identifier, setIdentifier] = useState("");
-  const [patients, setPatients] = useState([]);
-  const [selectedPatientId, setSelectedPatientId] = useState("");
-  const [patientQuery, setPatientQuery] = useState("");
+  const [pin, setPin] = useState("");
+  const [showPin, setShowPin] = useState(false);
+  const [otpRequested, setOtpRequested] = useState(false);
+  const [demoOtpHint, setDemoOtpHint] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
-  useEffect(() => {
-    getPatients()
-      .then((list) => {
-        setPatients(list);
-        if (list.length) setSelectedPatientId(list[0].id);
-      })
-      .catch(() => {});
-  }, []);
+  const switchRole = (nextRole) => {
+    setRole(nextRole);
+    setPin("");
+    setErr("");
+    setOtpRequested(false);
+    setDemoOtpHint("");
+  };
+
+  const handleRequestOtp = async () => {
+    if (!identifier.trim()) {
+      setErr(t("patientPhonePlaceholder"));
+      return;
+    }
+    setErr("");
+    setBusy(true);
+    try {
+      const res = await requestOtp(identifier.trim());
+      setOtpRequested(true);
+      if (res.demo_otp) {
+        setDemoOtpHint(res.demo_otp);
+      }
+    } catch (error) {
+      setErr(error?.message || "Could not send OTP");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fillDemo = (targetRole) => {
+    setRole(targetRole);
+    setErr("");
+    setOtpRequested(false);
+    setDemoOtpHint("");
+    if (targetRole === "asha") {
+      setIdentifier("Anitha Rao");
+      setPin("1234");
+    } else if (targetRole === "supervisor") {
+      setIdentifier("Dr. Kavitha Nair");
+      setPin("9999");
+    } else {
+      setIdentifier("Lakshmi");
+      setPin("3101");
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErr("");
     setBusy(true);
     try {
-      const targetRole = role === "patient" ? "patient" : staffType;
-      const ident =
-        role === "patient"
-          ? patientQuery.trim() || selectedPatientId
-          : identifier.trim();
       const res = await login({
-        role: targetRole,
-        identifier: ident,
+        role,
+        identifier: identifier.trim(),
+        pin: role === "patient" ? "" : pin.trim(),
+        otp: role === "patient" ? pin.trim() : "",
         language,
       });
       onAuthenticated(res);
     } catch (error) {
-      // Graceful demo offline login if backend isn't started yet
-      if (role === "patient") {
-        const match =
-          patients.find((p) => p.id === selectedPatientId) || {
-            id: "p1",
-            name: patientQuery.trim() || "Lakshmi",
-            category: "pregnant",
-            pregnancy_month: 7,
-            village: "Hosahalli",
-            risk: { level: "red", reason_codes: ["high_bp", "swelling"], next_visit_days: 1 },
-            symptoms: ["high_bp", "swelling"],
-            next_visit: new Date().toISOString().slice(0, 10),
-          };
-        onAuthenticated({
-          authenticated: true,
-          user: { id: match.id, name: match.name, role: "patient", village: match.village },
-          patient: match,
-          asha_contact: { name: "Anitha Rao", phone: "+91 98450 10001" },
-          language,
-        });
-      } else {
-        onAuthenticated({
-          authenticated: true,
-          user: {
-            id: staffType === "supervisor" ? "sup_kavitha" : "asha_anitha",
-            name: identifier.trim() || (staffType === "supervisor" ? "Dr. Kavitha Nair" : "Anitha Rao"),
-            role: staffType,
-          },
-          language,
-        });
-      }
-      if (error?.message && !String(error.message).includes("failed")) {
-        setErr(error.message);
-      }
+      setErr(error?.message || "Authentication failed");
     } finally {
       setBusy(false);
     }
@@ -98,22 +100,6 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
               <span className="brand-sub">{t("brandSub")}</span>
             </div>
           </div>
-
-          <div className="lang-wrap">
-            <IconGlobe size={15} />
-            <select
-              className="lang-select"
-              aria-label={t("chooseLang")}
-              value={language}
-              onChange={(e) => onLanguageChange(e.target.value)}
-            >
-              {Object.entries(LANG_NAMES).map(([code, label]) => (
-                <option key={code} value={code}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
 
         <div className="login-hero">
@@ -128,8 +114,8 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
           </p>
         </div>
 
-        {/* Language Quick Pills so patients can tap their script instantly */}
-        <div className="chip-row" style={{ marginBottom: 18 }}>
+        {/* Single Language Selector */}
+        <div className="chip-row" style={{ marginBottom: 18 }} role="group" aria-label={t("chooseLang")}>
           {Object.entries(LANG_NAMES).map(([code, label]) => (
             <button
               key={code}
@@ -142,49 +128,48 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
           ))}
         </div>
 
-        {/* Role Selector */}
-        <div className="role-grid">
+        {/* Role Selector (ASHA, Admin/Supervisor, Patient) */}
+        <div className="role-grid-3">
           <button
             type="button"
             className={`role-card${role === "asha" ? " active" : ""}`}
-            onClick={() => setRole("asha")}
+            onClick={() => switchRole("asha")}
           >
             <div className="role-icon">
-              <IconStethoscope size={20} />
+              <IconStethoscope size={19} />
             </div>
-            <div className="role-title">{t("roleAsha")}</div>
-            <div className="role-desc">{t("roleAshaDesc")}</div>
+            <div className="role-title">{t("roleAshaOnly")}</div>
+            <div className="role-desc">{t("roleAshaShort")}</div>
+          </button>
+
+          <button
+            type="button"
+            className={`role-card${role === "supervisor" ? " active" : ""}`}
+            onClick={() => switchRole("supervisor")}
+          >
+            <div className="role-icon admin">
+              <IconShieldAlert size={19} />
+            </div>
+            <div className="role-title">{t("roleAdmin")}</div>
+            <div className="role-desc">{t("roleAdminShort")}</div>
           </button>
 
           <button
             type="button"
             className={`role-card${role === "patient" ? " active" : ""}`}
-            onClick={() => setRole("patient")}
+            onClick={() => switchRole("patient")}
           >
             <div className="role-icon patient">
-              <IconUsers size={20} />
+              <IconUsers size={19} />
             </div>
             <div className="role-title">{t("rolePatient")}</div>
-            <div className="role-desc">{t("rolePatientDesc")}</div>
+            <div className="role-desc">{t("rolePatientShort")}</div>
           </button>
         </div>
 
         <form onSubmit={handleSubmit} style={{ marginTop: 18, display: "flex", flexDirection: "column", gap: 12 }}>
-          {role === "asha" ? (
+          {role !== "patient" ? (
             <>
-              <div>
-                <label className="small muted" htmlFor="staff-role-select">{t("workerLabel")}</label>
-                <select
-                  id="staff-role-select"
-                  className="input-clinical"
-                  style={{ marginTop: 4 }}
-                  value={staffType}
-                  onChange={(e) => setStaffType(e.target.value)}
-                >
-                  <option value="asha">{t("workerAshaOpt")}</option>
-                  <option value="supervisor">{t("workerSupOpt")}</option>
-                </select>
-              </div>
               <div>
                 <label className="small muted" htmlFor="worker-id-input">{t("workerIdLabel")}</label>
                 <input
@@ -193,59 +178,122 @@ export default function Login({ language, onLanguageChange, onAuthenticated }) {
                   style={{ marginTop: 4 }}
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder={t("workerIdPlaceholder")}
+                  placeholder={role === "supervisor" ? "Dr. Kavitha Nair" : "Anitha Rao"}
+                  autoComplete="username"
                 />
               </div>
-              <button type="submit" className="btn btn-lg" disabled={busy}>
-                <IconShieldAlert size={17} /> {t("enterWorkspace")}
+
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <label className="small muted" htmlFor="worker-pin-input">{t("pinLabel")}</label>
+                  <button
+                    type="button"
+                    className="btn-link-inline"
+                    onClick={() => setShowPin((v) => !v)}
+                  >
+                    {showPin ? t("hidePin") : t("showPin")}
+                  </button>
+                </div>
+                <input
+                  id="worker-pin-input"
+                  type={showPin ? "text" : "password"}
+                  inputMode="numeric"
+                  className="input-clinical"
+                  style={{ marginTop: 4 }}
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  placeholder={t("pinPlaceholder")}
+                  required
+                  autoComplete="current-password"
+                />
+              </div>
+
+              <button type="submit" className="btn btn-lg" disabled={busy || !pin.trim()}>
+                <IconShieldAlert size={17} /> {role === "supervisor" ? t("enterAdmin") : t("enterWorkspace")}
               </button>
             </>
           ) : (
             <>
-              {patients.length > 0 && (
-                <div>
-                  <label className="small muted" htmlFor="patient-login-select">{t("patientSelectLabel")}</label>
-                  <select
-                    id="patient-login-select"
-                    className="input-clinical"
-                    style={{ marginTop: 4 }}
-                    value={selectedPatientId}
-                    onChange={(e) => setSelectedPatientId(e.target.value)}
-                  >
-                    {patients.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.village}) {p.phone ? `· ${p.phone}` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               <div>
                 <label className="small muted" htmlFor="patient-login-query">{t("patientPhoneLabel")}</label>
+                <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                  <input
+                    id="patient-login-query"
+                    className="input-clinical"
+                    style={{ flex: 1 }}
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder={t("patientPhonePlaceholder")}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={handleRequestOtp}
+                    disabled={busy || !identifier.trim()}
+                  >
+                    {t("sendOtp")}
+                  </button>
+                </div>
+              </div>
+
+              {otpRequested && (
+                <div className="alert-banner info" style={{ marginBottom: 0 }}>
+                  <span>
+                    <IconCheck size={15} /> {t("otpSentMsg")}
+                    {demoOtpHint ? ` (Demo OTP: ${demoOtpHint})` : ""}
+                  </span>
+                </div>
+              )}
+
+              <div>
+                <label className="small muted" htmlFor="patient-otp-input">{t("otpLabel")}</label>
                 <input
-                  id="patient-login-query"
+                  id="patient-otp-input"
+                  type={showPin ? "text" : "password"}
+                  inputMode="numeric"
                   className="input-clinical"
                   style={{ marginTop: 4 }}
-                  value={patientQuery}
-                  onChange={(e) => setPatientQuery(e.target.value)}
-                  placeholder={t("patientPhonePlaceholder")}
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  placeholder={t("otpPlaceholder")}
+                  required
                 />
               </div>
-              <button type="submit" className="btn btn-lg" style={{ background: "var(--indigo-accent)" }} disabled={busy}>
+
+              <button
+                type="submit"
+                className="btn btn-lg"
+                style={{ background: "var(--indigo-accent)" }}
+                disabled={busy || !identifier.trim() || !pin.trim()}
+              >
                 <IconUsers size={17} /> {t("enterPortal")}
               </button>
             </>
           )}
 
           {err && (
-            <div className="alert-banner error" style={{ marginBottom: 0 }}>
+            <div className="alert-banner error" role="alert" style={{ marginBottom: 0 }}>
               <span>{err}</span>
             </div>
           )}
 
-          <div className="small muted" style={{ textAlign: "center", marginTop: 4 }}>
-            {t("demoNote")}
-          </div>
+          {IS_DEMO_MODE && (
+            <div className="demo-box">
+              <div className="vital-label" style={{ marginBottom: 6 }}>{t("demoQuickFill")}</div>
+              <div className="chip-row">
+                <button type="button" className="filter-chip" onClick={() => fillDemo("asha")}>
+                  ASHA (PIN 1234)
+                </button>
+                <button type="button" className="filter-chip" onClick={() => fillDemo("supervisor")}>
+                  Admin (PIN 9999)
+                </button>
+                <button type="button" className="filter-chip" onClick={() => fillDemo("patient")}>
+                  Lakshmi (3101)
+                </button>
+              </div>
+            </div>
+          )}
         </form>
       </div>
     </div>

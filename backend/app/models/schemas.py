@@ -61,7 +61,12 @@ class LoginRequest(BaseModel):
     role: str = "asha"  # "asha" | "supervisor" | "patient"
     identifier: str = ""
     pin: str = ""
+    otp: str = ""
     language: str = "en"
+
+
+class OtpRequest(BaseModel):
+    identifier: str
 
 
 class AlertActionRequest(BaseModel):

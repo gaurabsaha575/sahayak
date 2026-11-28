@@ -8,6 +8,7 @@ import { useT } from "../i18n/translations.js";
 
 export default function Patients({
   language = "en",
+  userRole = "asha",
   onStartVisit,
   onCall,
   onOpenSos,
@@ -183,7 +184,7 @@ export default function Patients({
             onStartVisit={onStartVisit}
             onCall={onCall}
             onOpenSos={onOpenSos}
-            onDelete={handleDelete}
+            onDelete={userRole === "supervisor" ? handleDelete : undefined}
           />
         </div>
       </div>

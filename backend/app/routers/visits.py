@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.models.schemas import (
     CarePlanPreviewRequest,
@@ -10,9 +10,10 @@ from app.models.schemas import (
     SyncBatchRequest,
 )
 from app.services import care_plan, extractor, i18n, narration, risk
+from app.services.security import require_staff
 from app.services.store import store
 
-router = APIRouter(prefix="/visits", tags=["visits"])
+router = APIRouter(prefix="/visits", tags=["visits"], dependencies=[Depends(require_staff)])
 
 DEMO_TRANSCRIPT = "Lakshmi, seven months, BP jaasti ide, feet swelling, iron tablet two weeks nahi"
 
@@ -73,7 +74,7 @@ def preview_care_plan(req: CarePlanPreviewRequest):
 
 
 @router.post("/confirm")
-def confirm(req: ConfirmRequest):
+def confirm(req: ConfirmRequest, user: dict = Depends(require_staff)):
     plan = req.care_plan or care_plan.generate_care_plan(
         req.fields, risk.assess(req.fields), req.language
     )
@@ -84,6 +85,7 @@ def confirm(req: ConfirmRequest):
         phone=req.phone,
         care_plan=plan,
     )
+    store.record_audit(user["sub"], user["role"], "CONFIRM_VISIT", patient["id"], f"Risk={patient['risk']['level']}")
     return {
         "patient": patient,
         "alert_text": narration.risk_message(patient["risk"], req.language),
@@ -93,9 +95,14 @@ def confirm(req: ConfirmRequest):
 
 
 @router.post("/sync")
-def sync_offline_batch(req: SyncBatchRequest):
+def sync_offline_batch(req: SyncBatchRequest, user: dict = Depends(require_staff)):
     results = []
     for op in req.operations:
+        existing = store.is_op_processed(op.id)
+        if existing:
+            results.append(existing)
+            continue
+
         if op.type == "confirm_visit":
             fields = op.payload.get("fields", {})
             patient = store.save_visit(
@@ -105,11 +112,16 @@ def sync_offline_batch(req: SyncBatchRequest):
                 phone=op.payload.get("phone"),
                 care_plan=op.payload.get("care_plan"),
             )
-            results.append({"id": op.id, "status": "synced", "patient_id": patient["id"]})
+            res = {"id": op.id, "status": "synced", "patient_id": patient["id"]}
+            store.mark_op_processed(op.id, res)
+            results.append(res)
         elif op.type == "alert_action":
             aid = op.payload.get("alert_id", "")
             updated = store.take_action(aid, note=op.payload.get("note"))
-            results.append({"id": op.id, "status": "synced" if updated else "skipped"})
+            res = {"id": op.id, "status": "synced" if updated else "skipped"}
+            if updated:
+                store.mark_op_processed(op.id, res)
+            results.append(res)
         elif op.type == "sos_referral":
             alert = store.add_sos_alert(
                 patient_id=op.payload.get("patient_id"),
@@ -118,11 +130,14 @@ def sync_offline_batch(req: SyncBatchRequest):
                 reason=op.payload.get("reason", "Urgent medical referral"),
                 helpline=op.payload.get("helpline", "108"),
             )
-            results.append({"id": op.id, "status": "synced", "alert_id": alert["id"]})
+            res = {"id": op.id, "status": "synced", "alert_id": alert["id"]}
+            store.mark_op_processed(op.id, res)
+            results.append(res)
         else:
             results.append({"id": op.id, "status": "ignored"})
+    store.record_audit(user["sub"], user["role"], "OFFLINE_SYNC", f"{len(results)} ops")
     return {
-        "synced": sum(1 for r in results if r["status"] == "synced"),
+        "synced": sum(1 for r in results if r["status"] in ("synced", "duplicate")),
         "results": results,
         "server_time": datetime.now(timezone.utc).isoformat(),
     }

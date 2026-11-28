@@ -1,11 +1,26 @@
-from fastapi import APIRouter, HTTPException
+"""Authentication routes: hashed PIN verification, patient OTP, rate limiting, and signed JWT."""
+import os
+import secrets
+import time
 
-from app.models.schemas import LoginRequest
+from fastapi import APIRouter, Depends, HTTPException, Request
+
+from app.config import settings
+from app.models.schemas import LoginRequest, OtpRequest
+from app.services.security import (
+    check_rate_limit,
+    clear_failed_attempts,
+    create_access_token,
+    get_current_user,
+    hash_pin,
+    record_failed_attempt,
+    verify_pin,
+)
 from app.services.store import store
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-DEMO_STAFF = {
+STAFF_ACCOUNTS = {
     "asha": {
         "id": "asha_anitha",
         "name": "Anitha Rao",
@@ -13,6 +28,7 @@ DEMO_STAFF = {
         "title": "ASHA Health Worker",
         "phc": "Hosahalli PHC · Sector 3",
         "phone": "+91 98450 10001",
+        "pin_hash": hash_pin(os.getenv("SAHAYAK_ASHA_PIN", "1234")),
     },
     "supervisor": {
         "id": "sup_kavitha",
@@ -21,41 +37,113 @@ DEMO_STAFF = {
         "title": "PHC Medical Officer / Supervisor",
         "phc": "Hosahalli Block PHC",
         "phone": "+91 98450 10002",
+        "pin_hash": hash_pin(os.getenv("SAHAYAK_ADMIN_PIN", "9999")),
     },
 }
 
+# In-memory OTP store for patient login: {patient_id: (otp_code, expires_at)}
+_PENDING_OTPS: dict[str, tuple[str, float]] = {}
+
+
+def _find_patient(identifier: str) -> dict | None:
+    ident = identifier.strip().lower()
+    if not ident:
+        return None
+    norm_ident = ident.replace(" ", "").replace("-", "")
+    for p in store.list_patients():
+        norm_phone = (p.get("phone") or "").replace(" ", "").replace("-", "").lower()
+        if (
+            p["id"].lower() == ident
+            or p["name"].lower() == ident
+            or (len(ident) >= 3 and ident in p["name"].lower())
+            or (norm_phone and norm_ident and (norm_ident == norm_phone or norm_phone.endswith(norm_ident)))
+        ):
+            return p
+    return None
+
+
+@router.post("/otp/request")
+def request_patient_otp(req: OtpRequest, request: Request):
+    ip = request.client.host if request.client else "local"
+    rate_key = f"otp:{ip}:{req.identifier.strip().lower()}"
+    check_rate_limit(rate_key)
+
+    match = _find_patient(req.identifier)
+    if not match:
+        record_failed_attempt(rate_key)
+        raise HTTPException(status_code=404, detail="Patient record not found")
+
+    code = f"{secrets.randbelow(9000) + 1000}"
+    _PENDING_OTPS[match["id"]] = (code, time.time() + 300)
+    clear_failed_attempts(rate_key)
+    store.record_audit(match["id"], "patient", "OTP_REQUESTED", match["id"])
+
+    resp = {"sent": True, "patient_id": match["id"], "expires_in": 300}
+    if settings.demo_mode:
+        resp["demo_otp"] = code
+    return resp
+
 
 @router.post("/login")
-def login(req: LoginRequest):
+def login(req: LoginRequest, request: Request):
     role = req.role.lower().strip()
+    ip = request.client.host if request.client else "local"
+    rate_key = f"login:{ip}:{role}:{req.identifier.strip().lower()}"
+    check_rate_limit(rate_key)
+
     if role in ("asha", "supervisor"):
-        staff = dict(DEMO_STAFF[role])
-        if req.identifier.strip() and req.identifier.strip().lower() not in ("asha", "supervisor", "anitha", "kavitha"):
-            staff["name"] = req.identifier.strip()
+        acct = STAFF_ACCOUNTS[role]
+        pin = req.pin.strip()
+        if not pin or not verify_pin(pin, acct["pin_hash"]):
+            record_failed_attempt(rate_key)
+            store.record_audit(req.identifier or role, role, "LOGIN_FAILED", role, "Invalid PIN")
+            raise HTTPException(status_code=401, detail="Invalid worker PIN")
+
+        clear_failed_attempts(rate_key)
+        user_info = {k: v for k, v in acct.items() if k != "pin_hash"}
+        if req.identifier.strip() and req.identifier.strip().lower() not in ("asha", "supervisor", "admin", "anitha", "kavitha"):
+            user_info["name"] = req.identifier.strip()
+
+        token = create_access_token({
+            "sub": user_info["id"],
+            "role": role,
+            "name": user_info["name"],
+        })
+        store.record_audit(user_info["id"], role, "LOGIN", user_info["id"], f"Role={role}")
         return {
             "authenticated": True,
-            "user": staff,
+            "user": user_info,
             "language": req.language,
-            "token": f"demo-{role}-session",
+            "token": token,
         }
 
     if role == "patient":
-        ident = req.identifier.strip().lower()
-        patients = store.list_patients()
-        match = None
-        if ident:
-            for p in patients:
-                if (
-                    p["id"].lower() == ident
-                    or ident in p["name"].lower()
-                    or ident in (p.get("phone") or "").replace(" ", "").lower()
-                ):
-                    match = p
-                    break
-        if not match and patients:
-            match = patients[0]
+        match = _find_patient(req.identifier)
         if not match:
-            raise HTTPException(404, "No registered patient found")
+            record_failed_attempt(rate_key)
+            raise HTTPException(status_code=401, detail="Patient not found. Check your name or mobile number.")
+
+        supplied = (req.otp or req.pin or "").strip()
+        otp_entry = _PENDING_OTPS.get(match["id"])
+        valid_otp = bool(otp_entry and time.time() <= otp_entry[1] and supplied == otp_entry[0])
+        # Allow last 4 digits of registered phone in demo mode for low-literacy accessibility
+        phone_digits = "".join(ch for ch in (match.get("phone") or "") if ch.isdigit())
+        valid_demo_pin = settings.demo_mode and phone_digits and supplied == phone_digits[-4:]
+
+        if not (valid_otp or valid_demo_pin):
+            record_failed_attempt(rate_key)
+            store.record_audit(match["id"], "patient", "LOGIN_FAILED", match["id"], "Invalid OTP/PIN")
+            raise HTTPException(status_code=401, detail="Invalid OTP or mobile verification code")
+
+        _PENDING_OTPS.pop(match["id"], None)
+        clear_failed_attempts(rate_key)
+        token = create_access_token({
+            "sub": match["id"],
+            "role": "patient",
+            "name": match["name"],
+        })
+        store.record_audit(match["id"], "patient", "LOGIN", match["id"], "Patient portal")
+        asha_public = {k: v for k, v in STAFF_ACCOUNTS["asha"].items() if k != "pin_hash"}
         return {
             "authenticated": True,
             "user": {
@@ -66,9 +154,14 @@ def login(req: LoginRequest):
                 "phone": match.get("phone", ""),
             },
             "patient": match,
-            "asha_contact": DEMO_STAFF["asha"],
+            "asha_contact": asha_public,
             "language": req.language,
-            "token": f"demo-patient-{match['id']}",
+            "token": token,
         }
 
-    raise HTTPException(400, "Invalid login role")
+    raise HTTPException(status_code=400, detail="Invalid login role")
+
+
+@router.get("/me")
+def me(user: dict = Depends(get_current_user)):
+    return {"authenticated": True, "user": user}

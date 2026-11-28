@@ -1,15 +1,75 @@
-// One place for all backend calls.
+// One place for all backend calls with JWT Bearer auth and structured error handling.
+const TOKEN_KEY = "sahayak_auth_token_v1";
+const SESSION_KEY = "sahayak_session_v1";
+
+export function getAuthToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setAuthSession(session) {
+  try {
+    if (session?.token) {
+      localStorage.setItem(TOKEN_KEY, session.token);
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors cleanly.
+  }
+}
+
+export function loadAuthSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (!raw || !token) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
 async function req(path, opts = {}) {
+  const token = getAuthToken();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(opts.headers || {}),
+  };
+
   const res = await fetch(`/api${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...opts,
+    headers,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
-  if (!res.ok) throw new Error(`${path} failed (${res.status})`);
+
+  if (!res.ok) {
+    let detail = `${path} failed (${res.status})`;
+    try {
+      const errJson = await res.json();
+      if (errJson?.detail) detail = errJson.detail;
+    } catch {
+      // Ignore non-JSON error body
+    }
+    if (res.status === 401 && path !== "/auth/login" && path !== "/auth/otp/request") {
+      window.dispatchEvent(new CustomEvent("sahayak:unauthorized"));
+    }
+    const err = new Error(detail);
+    err.status = res.status;
+    throw err;
+  }
   return res.json();
 }
 
 export const login = (payload) => req("/auth/login", { method: "POST", body: payload });
+export const requestOtp = (identifier) => req("/auth/otp/request", { method: "POST", body: { identifier } });
+export const getMe = () => req("/auth/me");
 export const getHealth = () => req("/health");
 export const getBriefing = (language) => req(`/briefing?language=${language}`);
 export const getPatients = () => req("/patients");
@@ -35,7 +95,26 @@ export const takeAction = (id, note) =>
 export const createSosAlert = (payload) =>
   req("/supervisor/alerts/sos", { method: "POST", body: payload });
 export const getSummary = () => req("/supervisor/summary");
+export const getTeam = () => req("/supervisor/team");
+export const getAuditLog = () => req("/supervisor/audit");
 export const getRules = () => req("/supervisor/rules");
 export const getTranslatorPhrases = () => req("/translator/phrases");
 export const translateText = (text, source_lang, target_lang) =>
   req("/translator/translate", { method: "POST", body: { text, source_lang, target_lang } });
+
+export async function downloadRchCsv() {
+  const token = getAuthToken();
+  const res = await fetch("/api/supervisor/export", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  if (!res.ok) throw new Error(`Export failed (${res.status})`);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `sahayak-rch-register-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}

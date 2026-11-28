@@ -41,24 +41,17 @@ export default function PatientCard({
   const reasons = patient.risk?.reason_codes || [];
 
   return (
-    <article
-      className={`patient-card triage-${level}${selected ? " selected" : ""}`}
-      onClick={() => onSelect?.(patient)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect?.(patient);
-        }
-      }}
-    >
+    <article className={`patient-card triage-${level}${selected ? " selected" : ""}`}>
       <div className="patient-card-top">
-        <div className="patient-ident">
+        <button
+          type="button"
+          className="patient-card-trigger"
+          onClick={() => onSelect?.(patient)}
+        >
           <div className={`avatar-circle ${level}`} aria-hidden="true">
             {getInitials(patient.name)}
           </div>
-          <div>
+          <div style={{ textAlign: "left" }}>
             <h3 className="patient-name">
               {patient.name}
               {patient.age ? (
@@ -75,7 +68,7 @@ export default function PatientCard({
               <span>{formatCategoryDetail(patient, t)}</span>
             </div>
           </div>
-        </div>
+        </button>
         <RiskBadge level={level} language={language} />
       </div>
 

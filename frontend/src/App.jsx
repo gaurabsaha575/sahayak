@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createSosAlert, getHealth, getPatients } from "./api/client.js";
+import {
+  createSosAlert,
+  getHealth,
+  getPatients,
+  loadAuthSession,
+  setAuthSession,
+} from "./api/client.js";
 import { enqueueSyncOperation, flushSyncQueue, loadSyncQueue } from "./api/syncQueue.js";
 import DiagnosticsDrawer from "./components/DiagnosticsDrawer.jsx";
 import {
@@ -23,11 +29,13 @@ import Translator from "./pages/Translator.jsx";
 import Visit from "./pages/Visit.jsx";
 
 export default function App() {
-  const [session, setSession] = useState(null); // null => Login page
+  const [session, setSession] = useState(() => loadAuthSession());
   const [health, setHealth] = useState(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState("briefing");
-  const [language, setLanguage] = useState("en");
+  const [tab, setTab] = useState(() =>
+    loadAuthSession()?.user?.role === "supervisor" ? "supervisor" : "briefing"
+  );
+  const [language, setLanguage] = useState(() => loadAuthSession()?.language || "en");
   const [patients, setPatients] = useState([]);
   const [activePatient, setActivePatient] = useState(null);
   const [initialTranscript, setInitialTranscript] = useState("");
@@ -44,14 +52,20 @@ export default function App() {
   const tRef = useRef(t);
   tRef.current = t;
   const syncingRef = useRef(false);
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
   const voice = useVoice(language);
 
+  const userRole = session?.user?.role || "";
+  const isPatientRole = userRole === "patient";
+  const isSupervisor = userRole === "supervisor";
+
   const TABS = [
+    ...(isSupervisor ? [{ id: "supervisor", label: t("tabSupervisor"), Icon: IconShieldAlert }] : []),
     { id: "briefing", label: t("tabBriefing"), Icon: IconSun },
     { id: "visit", label: t("tabVisit"), Icon: IconMic },
     { id: "translator", label: t("tabTranslator"), Icon: IconLanguages },
     { id: "patients", label: t("tabPatients"), Icon: IconUsers },
-    { id: "supervisor", label: t("tabSupervisor"), Icon: IconShieldAlert },
   ];
 
   const showToast = useCallback((msg) => {
@@ -64,20 +78,42 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const handleLogout = useCallback(() => {
+    voice.stop();
+    voice.stopListening();
+    setAuthSession(null);
+    setSession(null);
+    setPatients([]);
+    setActivePatient(null);
+  }, [voice]);
+
+  useEffect(() => {
+    const onUnauth = () => {
+      handleLogout();
+    };
+    window.addEventListener("sahayak:unauthorized", onUnauth);
+    return () => window.removeEventListener("sahayak:unauthorized", onUnauth);
+  }, [handleLogout]);
+
   const syncWithBackend = useCallback(async (manual = false) => {
     if (syncingRef.current) return;
     syncingRef.current = true;
     setSyncing(true);
     try {
+      const curSession = sessionRef.current;
+      const isStaff = curSession?.user?.role === "asha" || curSession?.user?.role === "supervisor";
       const queue = loadSyncQueue();
-      if (queue.length > 0) {
+      if (isStaff && queue.length > 0) {
         const res = await flushSyncQueue();
-        setPendingSyncCount(0);
+        setPendingSyncCount(res.remaining ?? 0);
         if (res.synced > 0) {
           showToast(`${res.synced} ${tRef.current("synced")}`);
         }
       }
-      const [h, pts] = await Promise.all([getHealth(), getPatients().catch(() => null)]);
+      const [h, pts] = await Promise.all([
+        getHealth(),
+        isStaff ? getPatients().catch(() => null) : Promise.resolve(null),
+      ]);
       setHealth(h);
       if (pts) setPatients(pts);
       setError("");
@@ -99,6 +135,7 @@ export default function App() {
   }, [showToast]);
 
   useEffect(() => {
+    if (!session) return;
     syncWithBackend(false);
     const interval = setInterval(() => syncWithBackend(false), 30000);
     const onOnline = () => syncWithBackend(false);
@@ -107,25 +144,18 @@ export default function App() {
       clearInterval(interval);
       window.removeEventListener("online", onOnline);
     };
-  }, [syncWithBackend]);
+  }, [session, syncWithBackend]);
 
   const handleDataChanged = useCallback(() => {
     syncWithBackend(false);
   }, [syncWithBackend]);
 
   const handleAuthenticated = (authRes) => {
+    setAuthSession(authRes);
     setSession(authRes);
     if (authRes?.language) setLanguage(authRes.language);
     if (authRes?.user?.role === "supervisor") setTab("supervisor");
     else setTab("briefing");
-    syncWithBackend(false);
-  };
-
-  const handleLogout = () => {
-    voice.stop();
-    voice.stopListening();
-    setSession(null);
-    setActivePatient(null);
   };
 
   const handleStartVisit = (patient) => {
@@ -190,7 +220,6 @@ export default function App() {
     );
   }
 
-  const isPatientRole = session.user?.role === "patient";
   const isOffline = !health;
   const syncStatusClass = syncing ? "syncing" : isOffline || pendingSyncCount > 0 ? "offline" : "";
   const syncStatusLabel = syncing
@@ -232,7 +261,7 @@ export default function App() {
               aria-label={t("diagTitle")}
             >
               <span className="sync-dot" />
-              <span>{syncStatusLabel}</span>
+              <span className="sync-label-text">{syncStatusLabel}</span>
             </button>
 
             <div className="lang-wrap" title={t("chooseLang")}>
@@ -341,6 +370,7 @@ export default function App() {
             {tab === "patients" && (
               <Patients
                 language={language}
+                userRole={userRole}
                 onStartVisit={handleStartVisit}
                 onCall={handleCall}
                 onOpenSos={handleOpenSos}
@@ -349,12 +379,14 @@ export default function App() {
                 showToast={showToast}
               />
             )}
-            {tab === "supervisor" && (
+            {tab === "supervisor" && isSupervisor && (
               <Supervisor
                 language={language}
                 refreshTick={refreshTick}
                 onDataChanged={handleDataChanged}
                 onAlertActionOfflineFallback={handleAlertActionOfflineFallback}
+                onStartVisit={handleStartVisit}
+                showToast={showToast}
               />
             )}
           </>

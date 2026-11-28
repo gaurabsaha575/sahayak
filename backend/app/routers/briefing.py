@@ -1,11 +1,12 @@
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.services.i18n import t, t_roman
-from app.services.store import store
+from app.services.security import require_staff
+from app.services.store import _today, store
 
-router = APIRouter(tags=["briefing"])
+router = APIRouter(tags=["briefing"], dependencies=[Depends(require_staff)])
 
 
 def _build_text(due: list[dict], vaccine: list[str], red: list[str], lang: str, roman: bool = False) -> str:
@@ -21,7 +22,7 @@ def _build_text(due: list[dict], vaccine: list[str], red: list[str], lang: str, 
 
 @router.get("/briefing")
 def briefing(language: str = "en"):
-    today = date.today().isoformat()
+    today = _today().isoformat()
     due = [p for p in store.list_patients() if p["next_visit"] <= today]
     vaccine = [p["name"] for p in due if p.get("vaccine_due")]
     red = [p["name"] for p in due if p["risk"]["level"] == "red"]

@@ -152,8 +152,41 @@ h1, h2, h3, .page-title { letter-spacing: -0.018em; }
 @media (max-width: 720px) {
   .btn, .filter-chip, .nav-tab { min-height: 44px; }
   .kpi-value { font-size: 1.75rem; }
+  .topbar-inner { padding: 10px 12px; gap: 8px; flex-wrap: nowrap; }
+  .brand { min-width: 0; flex-shrink: 1; }
+  .brand-text { min-width: 0; }
+  .brand-title { font-size: 1rem; }
+  .brand-sub { display: none; }
+  .topbar-actions { gap: 6px; flex-shrink: 0; }
+  .sync-pill { padding: 6px 9px; font-size: 0.75rem; min-height: 38px; }
+  .lang-wrap { padding: 4px 6px; min-height: 38px; }
+  .btn-sos { padding: 8px 10px; min-height: 40px; font-size: 0.78rem; }
   .bottom-nav { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); background: rgba(255, 255, 255, 0.92); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4px); box-shadow: 0 -10px 30px -18px rgba(16, 32, 28, 0.4); }
 }
+
+@media (max-width: 420px) {
+  .sync-label-text { display: none; }
+}
+
+/* ---------- Login 3-role & Admin Console ---------- */
+.role-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) {
+  .role-grid-3 { grid-template-columns: 1fr; }
+}
+.role-icon.admin { background: #fef3c7; color: #b45309; }
+.btn-link-inline { background: none; border: none; color: var(--teal); font-size: 0.8rem; font-weight: 600; cursor: pointer; padding: 2px 4px; }
+.demo-box { margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: var(--surface-subtle); border: 1px dashed var(--border-strong); }
+
+.patient-card-trigger {
+  display: flex; align-items: center; gap: 12px; background: none; border: none;
+  padding: 0; cursor: pointer; color: inherit; font: inherit; flex: 1; min-width: 0;
+}
+
+.admin-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.admin-table th, .admin-table td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.admin-table th { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); font-weight: 700; background: var(--surface-subtle); }
+.admin-table tbody tr:hover { background: rgba(11, 110, 93, 0.03); }
 
 /* ---------- Print (supervisor report) ---------- */
 @media print {

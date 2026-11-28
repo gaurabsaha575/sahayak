@@ -5,12 +5,18 @@ import json
 import os
 from pathlib import Path
 import sys
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.services import extractor, risk
 
+try:
+    IST = ZoneInfo("Asia/Kolkata")
+except ZoneInfoNotFoundError:
+    IST = timezone(timedelta(hours=5, minutes=30))
+
 
 def _today() -> date:
-    return date.today()
+    return datetime.now(IST).date()
 
 
 def _now_iso() -> str:
@@ -72,6 +78,8 @@ class Store:
         self.patients: dict[str, dict] = {}
         self.visits: list[dict] = []
         self.alerts: list[dict] = []
+        self.audit_log: list[dict] = []
+        self.processed_ops: dict[str, dict] = {}
         self.last_synced_at: str = _now_iso()
         if self.persist_path and self.persist_path.exists():
             self._load()
@@ -102,6 +110,8 @@ class Store:
             "patients": self.patients,
             "visits": self.visits,
             "alerts": self.alerts,
+            "audit_log": self.audit_log[-500:],
+            "processed_ops": self.processed_ops,
             "last_synced_at": self.last_synced_at,
         }
         tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -113,6 +123,8 @@ class Store:
             self.patients = raw.get("patients", {})
             self.visits = raw.get("visits", [])
             self.alerts = raw.get("alerts", [])
+            self.audit_log = raw.get("audit_log", [])
+            self.processed_ops = raw.get("processed_ops", {})
             self.last_synced_at = raw.get("last_synced_at") or _now_iso()
             self._sync_id_counter()
         except Exception:
@@ -123,6 +135,8 @@ class Store:
         self.patients = {p["id"]: p for p in _seed_patients()}
         self.visits = []
         self.alerts = []
+        self.audit_log = []
+        self.processed_ops = {}
         # Demo history so the monthly summary has numbers. Clearly synthetic.
         for i, p in enumerate(self.patients.values()):
             for back in (5 + i, 14 + i):
@@ -396,6 +410,35 @@ class Store:
                 self._save()
                 return a
         return None
+
+    # -- audit & idempotent sync
+    def record_audit(self, actor_id: str, actor_role: str, action: str, target: str, detail: str = "") -> dict:
+        entry = {
+            "id": self._next_id("aud"),
+            "timestamp": _now_iso(),
+            "actor_id": actor_id,
+            "actor_role": actor_role,
+            "action": action,
+            "target": target,
+            "detail": detail,
+        }
+        self.audit_log.append(entry)
+        self._save()
+        return entry
+
+    def list_audit(self, limit: int = 100) -> list[dict]:
+        return list(reversed(self.audit_log[-limit:]))
+
+    def is_op_processed(self, op_id: str | None) -> dict | None:
+        if not op_id:
+            return None
+        return self.processed_ops.get(op_id)
+
+    def mark_op_processed(self, op_id: str | None, result: dict):
+        if not op_id:
+            return
+        self.processed_ops[op_id] = {**result, "status": "duplicate"}
+        self._save()
 
 
 store = Store(persist_path=_default_persist_path())
